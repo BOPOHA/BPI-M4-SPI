@@ -3,7 +3,9 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -247,3 +249,46 @@ int main(int argc, char **argv) {
             result = subprocess.run([binary, self.path / 'chip', self.path / 'before',
                                      self.path / 'target', str(fault)], capture_output=True)
             self.assertEqual(result.returncode, expected, result.stderr.decode())
+
+    def test_ssh_capture_prepare_and_stage_without_apply(self):
+        for name in ['bpi-m4-install-spi', 'prepare-spi-update.py']:
+            shutil.copy2(ROOT / 'scripts' / name, self.bundle / name)
+        (self.bundle / 'spi-mtd-aarch64').write_text('''#!/usr/bin/python3
+import json,os,shutil,sys
+assert sys.argv[1]=='capture', 'Preparation must never call apply'
+for target in sys.argv[3:]: shutil.copyfile(os.environ['SPI_FIXTURE_BASELINE'],target)
+print(json.dumps({'capacity':16777216,'erase_bytes':4096,'type':'NOR'}))
+''')
+        (self.bundle / 'SHA256SUMS').write_text(''.join(
+            prep.digest(p.read_bytes()) + '  ' + p.name + '\n'
+            for p in self.bundle.iterdir() if p.name != 'SHA256SUMS'))
+        fake = self.path / 'fake'
+        fake.mkdir()
+        (fake / 'ssh').write_text('''#!/usr/bin/python3
+import subprocess,sys
+command=sys.argv[-1]
+if command.startswith('uname -a;'):
+ print('Linux 4.9 fixture; mtd0: 01000000 00001000 NOR')
+else: sys.exit(subprocess.run(['bash','-c',command]).returncode)
+''')
+        (fake / 'scp').write_text('''#!/usr/bin/python3
+import shutil,sys
+args=sys.argv[1:]
+while args and args[0]=='-o': args=args[2:]
+def path(s): return s.split(':',1)[1] if s.startswith('root@') else s
+for source in args[:-1]: shutil.copy2(path(source),path(args[-1]))
+''')
+        for p in fake.iterdir():
+            p.chmod(0o755)
+        env = dict(os.environ, PATH=str(fake) + ':' + os.environ['PATH'],
+                   SPI_FIXTURE_BASELINE=str(self.path / 'a.bin'))
+        result = subprocess.run(['bash', self.bundle / 'bpi-m4-install-spi',
+                                 'root@fixture', '/dev/mtd0', str(self.path / 'remote'),
+                                 '2', 'user-m4', str(self.path / 'local')],
+                                env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        stage = self.path / 'local' / 'stage'
+        self.assertIn('spi-mtd apply', (stage / 'APPLY.txt').read_text())
+        self.assertEqual(json.loads((self.path / 'local' / 'capture.json').read_text())['erase_bytes'], 4096)
+        self.assertEqual((self.path / 'remote' / 'SPINEW.BIN').read_bytes(),
+                         (stage / 'SPINEW.BIN').read_bytes())

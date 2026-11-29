@@ -5,7 +5,7 @@ packer/crypto comparisons, DDR/FSBL checks, layout and secondary-entry disassemb
 All four controller fault regressions passed in regular-user Mock. Exact source,
 artifact and tool identities are in [validation.json](validation.json).
 
-The SPI installer now has eleven passing regressions, including the actual
+The SPI installer now has twelve passing regressions, including the actual
 MTD apply/program functions with injected erase/write faults, baseline mismatch,
 no-op detection and restoration. The 2 GiB bundle build passed in regular-user
 Mock. Preparing from the saved original 16 MiB chip captures preserved outer

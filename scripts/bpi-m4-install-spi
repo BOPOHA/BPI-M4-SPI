@@ -27,7 +27,7 @@ ssh "${ssh_options[@]}" "$peer" "$command"
 scp "${ssh_options[@]}" "$bundle/spi-mtd-aarch64" "$peer:$remote/spi-mtd"
 helper_hash=$(sha256sum "$bundle/spi-mtd-aarch64")
 helper_hash=${helper_hash%% *}
-printf -v command 'cd %q && printf "%%s  spi-mtd\\n" %q | sha256sum --check --strict && chmod 700 spi-mtd && ./spi-mtd capture %q SPIA.BIN SPIB.BIN' "$remote" "$helper_hash" "$device"
+printf -v command 'cd %q && printf "%%s  spi-mtd\\n" %q | sha256sum --check --strict --status && chmod 700 spi-mtd && ./spi-mtd capture %q SPIA.BIN SPIB.BIN' "$remote" "$helper_hash" "$device"
 ssh "${ssh_options[@]}" "$peer" "$command" >"$local_dir/capture.json"
 scp "${ssh_options[@]}" "$peer:$remote/SPIA.BIN" "$peer:$remote/SPIB.BIN" "$local_dir/"
 erase=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["erase_bytes"])' "$local_dir/capture.json")
