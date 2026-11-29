@@ -71,38 +71,54 @@ a usable whole-chip interface. Preserve the inspection output for the test repor
 
 ## Modern COPR kernel interface qualification
 
-BPI-M4-COPR now implements the original RTD1395 boot SFC through Linux 7.3.5
-SPI-NOR/MTD, starting with the r14 candidate. This controller is separate from
-the 40-pin header SPI. See the [kernel audit and qualification report](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/SPI-NOR.md).
-The distribution MTD utilities supply userspace operations; they do not
-supply a kernel driver. The existing Media r13 development-board kernel has
-no MTD interface.
+BPI-M4-COPR implements the original RTD1395 boot SFC through Linux 7.3.5
+SPI-NOR/MTD, starting with r14. This controller is separate from the 40-pin
+header SPI. See the [kernel audit and hardware report](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/SPI-NOR.md).
+Native regression build 11407232 passed all 24 tests and the clock guard;
+Server/Media kernel/devel builds 11407233/11407234 passed SFC, configuration,
+DTB/aperture, module ABI and matching devel checks. The distribution MTD
+utilities require this kernel interface; they do not provide a controller driver.
 
-The candidate publishes a complete NOR master named `bpi-m4-boot-nor` under
-controller `9801a800.flash-controller`, with a read-only `jedec_id` attribute.
-It accepts measured JEDEC `ef4018` (the bootloader formats this as `00ef4018`),
-Winbond W25Q128 family, 16,777,216 bytes and 4,096-byte minimum erase geometry.
-The actual `/dev/mtdN`, `/proc/mtd` and sysfs mapping must be recorded after
-booting the candidate. This expected geometry fits the updater's existing
-whole-chip NOR checks; no fixed `/dev/mtd0` target is introduced.
+The user installed/verified Media
+`7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892` and rebooted. Read-only hardware
+qualification passed on boot `40369e03-1439-4269-9e08-522564123b6c`:
 
-Native regression build 11407232 passed all 24 tests and the clock guard.
-Server/Media kernel/devel builds 11407233/11407234 passed the native SFC,
-configuration, DTB/aperture, module ABI and matching devel checks. Both exact
-r14 pairs are published in COPR. Hardware enumeration and two matching
-complete captures remain pending.
-The user installs/reboots the kernel manually, then runs the kernel project's
-read-only capture helper from the board administrator terminal. It records
-actual device numbers, geometry and permissions, and keeps both complete
-captures private. Agents never run sudo, authenticate or write SPI flash.
-Do not relax character-device permissions. Root SSH is optional for those
-manual kernel qualification steps; the SSH installer above still requires
-its configured privileged account.
+```text
+mtd0: 01000000 00001000 "bpi-m4-boot-nor"
+```
 
-Matching read-only captures qualify reading only. Erase/program, protected
-ranges, failure recovery, complete rollback and UART-observed cold boot remain
-separate manual tests. Do not apply an SPI update solely because this driver
-enumerates. Keep the working SD system and proven UART recovery path.
+The observed whole-chip character node was `/dev/mtd0` (`90:0`), with sysfs
+`/sys/devices/platform/soc@0/9801a800.flash-controller/mtd/mtd0`.
+Driver `rtd1395-sfc` independently measured JEDEC `ef4018` (`00ef4018` in
+vendor U-Boot), Winbond W25Q128 family, 16,777,216 bytes, 4,096-byte minimum
+erase geometry and writesize 1. The read-only JEDEC attribute lives on the
+controller at `/sys/bus/platform/devices/9801a800.flash-controller/jedec_id`.
+Permissions remain 0600 root:root. `/dev/mtd0ro` is the read-only companion,
+not a write target. Discover the complete NOR node on each installation;
+this evidence does not make `/dev/mtd0` a universal target. Neither
+`/dev/mtdblock*` nor `/dev/mmcblk*` is suitable.
+
+Two complete 16,777,216-byte captures matched SHA256:
+
+```text
+f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651
+```
+
+The user ran the kernel project's read-only capture helper manually; complete
+images remain private under `/var/tmp/bpi-m4-nor-user-r14`. Only metadata and
+hashes are published. SD root RW, CPUs 0-3 and Ethernet/SSH passed. An existing
+five-second eMMC UUID device timeout was raised manually to 30 seconds; a
+second r14 boot automatically mounted eMMC RW and retained NOR enumeration.
+Media profile/reserved regions remain present; HDMI/audio playback was not
+retested. Agents never run sudo, authenticate or write SPI flash. Device
+permissions must remain restricted.
+
+The measured 4 KiB geometry fits the board-local installer's native mtd-utils
+checks. This qualifies enumeration/reading only. `mtd_debug`/`flashcp -p`
+erase/program, protected-range handling, failure recovery, complete rollback
+and UART-observed bootloader cold boot still require separate manual
+qualification. Do not apply an update solely because these captures match.
+Keep the working SD system and proven UART recovery path.
 
 ## Prepare through SSH
 
