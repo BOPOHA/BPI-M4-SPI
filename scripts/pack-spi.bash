@@ -45,3 +45,5 @@ cat Bind/hwsetting_header.bin header.digest >header.plain
 cmp Bind/bind.bin spi-boot-region.bin
 printf 'RTD1395 DDR generation, header and complete boot-region reference comparisons passed.\n'
 sha256sum spi-boot-region.bin >spi-boot-region.bin.sha256
+"$tools" header-key "$vendor/image/aes_module_id.bin" "$vendor/image/aes_sck_flash.bin" \
+    "$vendor/image/aes_vendor_id.bin" header-key.bin

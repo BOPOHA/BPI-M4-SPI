@@ -44,3 +44,16 @@ package. Do not infer public firmware distribution rights from a successful buil
 
 Official U-Boot and vendor BSP inputs are pinned in scripts/build-spi.bash.
 Archives and private chip dumps are not tracked.
+
+`src/spi/ram-crc32.S` and `ram-handoff.S` are imported unchanged from the frozen
+BPI-M4-fc revision cited above (`src/diagnostics/spi-ram-{crc32,handoff}.S`).
+They retain GPL-2.0-or-later notices. The handoff size is filled from the
+actual original loader captured during preparation, not an SDK build.
+The vendor loader/captured factory data stays in the operator's private stage.
+
+`src/installer/spi-mtd.c` uses Linux's public NOR MTD ioctl ABI. It does not
+import or port the vendor driver. The original kernel's `rtk_sfc.c` mapping
+must be checked before its first hardware test: it can register a whole chip
+or cmdline-selected partitions. The build's header key is derived from the
+pinned BSP's three existing mode-97 inputs; it is a format-decoding input,
+not a board OTP key or a claim of secure boot authentication.

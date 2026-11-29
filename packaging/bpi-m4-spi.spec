@@ -81,13 +81,20 @@ vendor="$PWD/bpi-m4-spi-vendor-2015.07/u-boot-rtk/examples/flash_writer_vm"
 mkdir -p spi-candidate
 ./bpi-m4-spi-port/scripts/pack-spi.bash "$vendor" "$PWD/u-boot.bin" \
     %{bpi_dram_gib} "$PWD/spi-tools" "$PWD/spi-layout" "$PWD/spi-candidate"
+aarch64-linux-gnu-as bpi-m4-spi-port/src/spi/ram-crc32.S -o ram-crc32.o
+aarch64-linux-gnu-objcopy -O binary -j .text ram-crc32.o spi-candidate/SPICRC.BIN
+aarch64-linux-gnu-as --defsym payload_size=0 bpi-m4-spi-port/src/spi/ram-handoff.S -o ram-handoff.o
+aarch64-linux-gnu-objcopy -O binary -j .text ram-handoff.o spi-candidate/handoff-template.bin
+test "$(stat -c %%s spi-candidate/SPICRC.BIN)" = 88
+test "$(stat -c %%s spi-candidate/handoff-template.bin)" = 76
 
 %install
 dest="%{buildroot}/usr/lib/bpi-m4/spi-%{bpi_dram_gib}GB"
 mkdir -p "$dest"
 install -pm0644 u-boot.bin u-boot "$dest/"
 install -pm0644 .config "$dest/uboot.config"
-install -pm0644 spi-candidate/{spi-boot-region.bin,spi-boot-region.bin.sha256,spi-layout.json} "$dest/"
+install -pm0644 spi-candidate/{spi-boot-region.bin,spi-boot-region.bin.sha256,spi-layout.json,header-key.bin} "$dest/"
+install -pm0644 spi-candidate/{SPICRC.BIN,handoff-template.bin} "$dest/"
 install -pm0644 %{SOURCE3} "$dest/spi-sources.sha256"
 install -Dpm0644 bpi-m4-spi-port/packaging/files/extlinux.conf.example \
     "%{buildroot}/usr/share/doc/%{name}/extlinux.conf.example"
@@ -116,7 +123,7 @@ grep -Eq 'ldr[[:space:]]+w0,[[:space:]]*\[x16\]' secondary-disassembly.log
 test -s spi-candidate/spi-boot-region.bin
 test "$(stat -c %%s spi-candidate/spi-boot-region.bin)" -le "$((0x200000))"
 cmp bpi-m4-spi-vendor-2015.07/u-boot-rtk/examples/flash_writer_vm/bootimage/rtd1395/0001/fsbl-loader-spi-00.00-bootcode-addr-0x00100000.bin.enc spi-candidate/Bind/fsbl.bin
-(cd "%{buildroot}/usr/lib/bpi-m4/spi-%{bpi_dram_gib}GB"; sha256sum u-boot.bin spi-boot-region.bin >SHA256SUMS)
+(cd "%{buildroot}/usr/lib/bpi-m4/spi-%{bpi_dram_gib}GB"; sha256sum u-boot.bin spi-boot-region.bin header-key.bin spi-layout.json SPICRC.BIN handoff-template.bin >SHA256SUMS)
 
 %files
 /usr/lib/bpi-m4/spi-%{bpi_dram_gib}GB

@@ -133,19 +133,29 @@ int main(int argc, char **argv)
 {
     if (argc == 5 && !strcmp(argv[1], "pad")) pad(argv[2], argv[3], argv[4]);
     else if (argc == 5 && !strcmp(argv[1], "sign")) sign(argv[2], argv[3], argv[4]);
-    else if (argc == 7 && !strcmp(argv[1], "obfuscate")) {
+    else if ((argc == 7 && !strcmp(argv[1], "obfuscate")) ||
+             (argc == 6 && !strcmp(argv[1], "header-key"))) {
         struct blob module = read_blob(argv[2]), sck = read_blob(argv[3]);
-        struct blob vendor = read_blob(argv[4]), data = read_blob(argv[5]);
-        unsigned char key[16], *output = calloc(1, data.size + 16);
-        require(module.size == 16 && sck.size == 16 && vendor.size == 16 && output,
+        struct blob vendor = read_blob(argv[4]);
+        unsigned char key[16];
+        require(module.size == 16 && sck.size == 16 && vendor.size == 16,
                 "mode 97 requires three 16-byte inputs");
         obfuscation_key(module.data, sck.data, vendor.data, key);
-        aes(1, key, data.data, data.size, output);
-        write_blob(argv[6], output, data.size);
-        free(module.data); free(sck.data); free(vendor.data); free(data.data); free(output);
+        if (!strcmp(argv[1], "header-key")) {
+            write_blob(argv[5], key, sizeof(key));
+        } else {
+            struct blob data = read_blob(argv[5]);
+            unsigned char *output = calloc(1, data.size + 16);
+            require(output != NULL, "allocation failed");
+            aes(1, key, data.data, data.size, output);
+            write_blob(argv[6], output, data.size);
+            free(data.data); free(output);
+        }
+        free(module.data); free(sck.data); free(vendor.data);
     } else {
         fprintf(stderr, "Usage: spi-tools pad INPUT PADDING DIGEST | sign KEY DIGEST OUT | "
-                        "obfuscate MODULE SCK VENDOR INPUT OUT\n");
+                        "obfuscate MODULE SCK VENDOR INPUT OUT | "
+                        "header-key MODULE SCK VENDOR OUT\n");
         return 2;
     }
     return 0;

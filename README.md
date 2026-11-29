@@ -19,7 +19,10 @@ Licensing: extracted code retains GPL/LGPL and imported notices. Selected new
 standalone files use [As-Is Noncommercial terms](licenses/As-Is-Noncommercial.txt).
 See [license scope](LICENSE.md).
 
-[Modern SPI installation and rollback](docs/SPI-UPDATE.md) includes the tested
-UART path and the remaining installer work.
+[Download and test the SPI upgrade](docs/SPI-INSTALL.md): GitHub Actions builds
+1/2 GiB loader bundles and a static ARM64 SSH/MTD helper, with SHA256s.
+Preparation saves the actual chip automatically and emits a manual apply
+command. The original Linux 4.9 flash path awaits hardware qualification.
+[SPI installation and rollback details](docs/SPI-UPDATE.md) retain UART evidence.
 [The eMMC boot reader TODO](docs/EMMC-BOOT-TODO.md) is separate and depends on
 COPR Linux RW/root-mount support for a usable eMMC OS.

@@ -17,6 +17,8 @@ BuildRequires: rpm
 BuildRequires: jq
 BuildRequires: gzip
 BuildRequires: util-linux-core
+BuildRequires: openssl
+BuildRequires: kernel-headers
 
 %description
 Runs the Python regression suite and compiled controller harnesses inside Mock.

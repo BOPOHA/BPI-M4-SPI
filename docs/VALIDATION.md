@@ -5,6 +5,16 @@ packer/crypto comparisons, DDR/FSBL checks, layout and secondary-entry disassemb
 All four controller fault regressions passed in regular-user Mock. Exact source,
 artifact and tool identities are in [validation.json](validation.json).
 
+The SPI installer now has eleven passing regressions, including the actual
+MTD apply/program functions with injected erase/write faults, baseline mismatch,
+no-op detection and restoration. The 2 GiB bundle build passed in regular-user
+Mock. Preparing from the saved original 16 MiB chip captures preserved outer
+bytes and extracted the exact historically tested 527,776-byte RAM writer;
+the generated 76-byte handoff also matched the tested helper byte for byte.
+No SPI was flashed in this work. The new Linux 4.9 SSH/MTD path and original
+device installation/restoration cold boots remain unqualified. Use
+[SPI-INSTALL.md](SPI-INSTALL.md) to record the first user's test.
+
 Historical hardware results describe earlier installed artifacts, not a rebuilt
 release candidate:
 

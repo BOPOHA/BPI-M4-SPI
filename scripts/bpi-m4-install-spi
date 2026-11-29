@@ -1,0 +1,54 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Host-side SSH staging. This command prepares an install; the operator applies it.
+set -Eeuo pipefail
+umask 077
+usage() {
+    echo 'Usage: bpi-m4-install-spi ROOT_SSH MTD_NODE REMOTE_DIR DRAM_GIB BOARD_LABEL LOCAL_DIR' >&2
+    echo 'Example: bpi-m4-install-spi root@192.168.1.50 /dev/mtd0 /root/spi-test 2 user-m4 ./user-m4' >&2
+    exit 2
+}
+(( $# == 6 )) || usage
+peer=$1 device=$2 remote=$3 dram=$4 board=$5 local_dir=$6
+[[ $peer =~ ^[a-zA-Z0-9_]+@[a-zA-Z0-9._:-]+$ && $device =~ ^/dev/mtd[0-9]+$ &&
+   $remote =~ ^/[a-zA-Z0-9_./-]+$ && $dram =~ ^[12]$ ]] || usage
+bundle=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+[[ ! -e $local_dir ]] || { echo 'Choose a new LOCAL_DIR; saved captures must not be overwritten.' >&2; exit 1; }
+(cd "$bundle"; sha256sum --check --strict SHA256SUMS)
+mkdir -m 700 -- "$local_dir"
+local_dir=$(realpath -- "$local_dir")
+ssh_options=(-o BatchMode=yes -o ConnectTimeout=10)
+ssh "${ssh_options[@]}" "$peer" 'uname -a; cat /proc/mtd; for p in /sys/class/mtd/mtd*; do test -d "$p" || continue; echo "$p"; cat "$p/name" "$p/type" "$p/size" "$p/erasesize"; done; cat /proc/device-tree/model 2>/dev/null || true' >"$local_dir/discovery.txt"
+cat "$local_dir/discovery.txt"
+echo 'This first Linux 4.9 path is awaiting hardware qualification.'
+echo 'MTD must be the entire 16 MiB NOR chip; a partition or mtdblock is rejected.'
+printf -v command 'test ! -e %q && mkdir -m 700 -- %q' "$remote" "$remote"
+ssh "${ssh_options[@]}" "$peer" "$command"
+scp "${ssh_options[@]}" "$bundle/spi-mtd-aarch64" "$peer:$remote/spi-mtd"
+helper_hash=$(sha256sum "$bundle/spi-mtd-aarch64")
+helper_hash=${helper_hash%% *}
+printf -v command 'cd %q && printf "%%s  spi-mtd\\n" %q | sha256sum --check --strict && chmod 700 spi-mtd && ./spi-mtd capture %q SPIA.BIN SPIB.BIN' "$remote" "$helper_hash" "$device"
+ssh "${ssh_options[@]}" "$peer" "$command" >"$local_dir/capture.json"
+scp "${ssh_options[@]}" "$peer:$remote/SPIA.BIN" "$peer:$remote/SPIB.BIN" "$local_dir/"
+erase=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["erase_bytes"])' "$local_dir/capture.json")
+python3 "$bundle/prepare-spi-update.py" prepare --bundle "$bundle" \
+    --baseline "$local_dir/SPIA.BIN" --second-read "$local_dir/SPIB.BIN" \
+    --dram-gib "$dram" --board "$board" --erase-bytes "$erase" --output "$local_dir/stage"
+cp -- "$bundle/spi-mtd-aarch64" "$local_dir/stage/spi-mtd"
+(cd "$local_dir/stage"; sha256sum spi-mtd >>SHA256SUMS)
+scp "${ssh_options[@]}" "$local_dir/stage/"*.BIN "$local_dir/stage/"{SHA256SUMS,manifest.json} "$peer:$remote/"
+read -r offset count < <(python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["physical"]; print(p["offset"],p["bytes"])' "$local_dir/stage/manifest.json")
+printf -v command 'cd %q && sha256sum --check --strict SHA256SUMS' "$remote"
+# The complete stage checksum list also includes local span files. Transfer those too.
+scp "${ssh_options[@]}" "$local_dir/stage/"{old-span.bin,new-span.bin} "$peer:$remote/"
+ssh "${ssh_options[@]}" "$peer" "$command"
+if (( count == 0 )); then
+    echo 'Target already matches the captured chip. No installation is needed.'
+    exit 0
+fi
+printf -v apply_command 'cd %q && sha256sum --check --strict SHA256SUMS && ./spi-mtd apply %q SPIOLD.BIN SPINEW.BIN %q %q %q' "$remote" "$device" "$offset" "$count" "$erase"
+printf '%s\n' "$apply_command" >"$local_dir/stage/APPLY.txt"
+printf 'Prepared and verified. Keep %s outside checkout cleanup paths.\n' "$local_dir"
+printf 'Review discovery.txt, manifest.json and UART.txt. To install, run in your terminal:\n'
+printf 'ssh %q %q\n' "$peer" "$apply_command"
+echo 'No SPI write or reboot was performed by preparation.'

@@ -6,6 +6,10 @@ the original loader if needed. eMMC boot is separate:
 [eMMC reader TODO](EMMC-BOOT-TODO.md), after
 [COPR Linux RW qualification](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/EMMC-RW.md).
 
+The implemented download, SSH preparation and manual apply flow is now in
+[the user testing guide](SPI-INSTALL.md). Its Linux 4.9 MTD path awaits the
+first original-device test. The historical UART evidence below remains useful.
+
 ## What exists today
 
 The tested programming path is manual UART using the vendor `rtkspi` writer.
@@ -14,9 +18,11 @@ temporarily in RAM after entering it from modern U-Boot. It is not another
 persistent boot stage. A checked bounded write, full-chip readback and physical
 cold boot succeeded on the development 2 GiB board on November 27.
 
-There is no `bpi-m4-install-spi` command, automatic rollback, or usable SPI-NOR/
-MTD updater in the current COPR kernel. SSH root access alone does not provide
-a flash interface. Installing `bpi-m4-spi.rpm` only places firmware under
+`bpi-m4-install-spi` now stages and prepares updates over SSH, with a static
+NOR MTD helper for an existing vendor-kernel interface. It attempts immediate
+restoration on a failed write/readback; there is no watchdog rollback. There
+is no usable SPI-NOR/MTD updater in the current COPR kernel. SSH root access
+alone does not provide a flash interface. Installing `bpi-m4-spi.rpm` only places firmware under
 `/usr/lib/bpi-m4/spi-2GB/` (or `spi-1GB/`); it does not program the chip.
 Linux eMMC RW support will not supply SPI-NOR support.
 
@@ -69,9 +75,9 @@ Products are `out/spi/bpi-m4-spi.rpm`, `spi-boot-region.bin`, `spi-layout.json`,
 `SHA256SUMS` and `build-audit.json`. Build logs are in `work/rpms/spi/result/`.
 A rebuilt candidate is not automatically the physically tested binary.
 
-No public universal full-chip image or ready installer bundle is assumed.
-Until an installer is released, transfer the exact reviewed build products
-from the host. A vendor Linux system does not need DNF merely to stage binary
+GitHub Actions builds variant-specific installer bundles with file/tarball
+SHA256s. There is no universal full-chip image: targets are prepared from the
+actual chip. See [download and staging](SPI-INSTALL.md). A vendor Linux system does not need DNF merely to stage binary
 files; SSH/SCP and sufficient free storage suffice. Actual programming uses
 UART, SD-loading commands and the verified chip image described below.
 
@@ -185,8 +191,11 @@ No RAM writer handoff is needed when already at the vendor console. The
 in frozen fc at `src/diagnostics/spi-ram-crc32.S` and `spi-ram-handoff.S`.
 Their verified development bundle, including the 527,776-byte RAM vendor
 writer, is in `~/.local/share/bpi-m4/spi-backups/2026-11-27/modes-update/`.
-They are not yet released installer assets in this repository; preparing a
-self-contained, provenance-preserving bundle is an open task below.
+Their sources are now `src/spi/ram-crc32.S` and `ram-handoff.S`; the current
+build packages the returning CRC helper and a handoff template. Preparation
+extracts a recognized original plaintext vendor U-Boot from the actual dump
+and patches the template to that exact payload length, preserving hashes.
+The saved development bundle remains historical hardware evidence.
 
 When rolling back from modern SPI, load those RAM helpers and both chip images
 from the actual SD ext4 partition. Modern images use `mmc 0:1`; historical
@@ -261,18 +270,18 @@ before claiming that full migration/rollback is qualified.
 
 - [ ] Reconfirm board/vendor console capabilities; do the read-only Linux MTD
   audit. Preserve the tested UART route even if an SSH updater is added.
-- [ ] Add a small host-side candidate/rollback preparation tool consuming the
+- [x] Add a small host-side candidate/rollback preparation tool consuming the
   actual dump and build layout; derive spans, preserve bytes and emit a manifest.
   Prefer Bash/native helpers; do not revive the vendor-only build pipeline.
-- [ ] Package the minimum returning CRC/handoff helper sources and audited RAM
+- [x] Package the minimum returning CRC/handoff helper sources and audited RAM
   writer preparation, with original attribution and exact input identities.
   A release must provide real artifact URLs and a download/staging example.
-- [ ] Test file preparation against truncated dumps, wrong RAM/FSBL, changed
+- [x] Test file preparation against truncated dumps, wrong RAM/FSBL, changed
   payload sizes, erase rounding, factory overlap and forward/rollback spans.
 - [ ] If implementing an SSH-root installer, first qualify the actual SPI-NOR/
   MTD driver and chip mapping in COPR or the vendor OS. Use bounded operations,
   backup and full readback; never substitute raw dd to a guessed MTD node.
-- [ ] Prepare exact operator commands from a concrete reviewed bundle. Flash
+- [x] Prepare exact operator commands from a concrete reviewed bundle. Flash
   and rollback remain manual under AGENTS.md; stop after failed checks.
 - [ ] Record installation and restoration on the original vendor board,
   including full readbacks and both cold boots, in VALIDATION.md/validation.json.
