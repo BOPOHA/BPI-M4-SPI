@@ -53,7 +53,7 @@ not a dependency. It uses the existing Linux NOR MTD interface.
 The Fedora/Linux **host** running preparation needs Bash, Python 3.8 or later,
 OpenSSL, OpenSSH, coreutils and the downloaded bundle. The board needs SSH
 root access and `sha256sum`; no DNF, compiler, Python or jq is needed there.
-If root SSH access is not configured, the owner prepares it manually using
+If root SSH access is not configured, the user prepares it manually using
 their existing administrator terminal. Agents do not run sudo or authenticate.
 
 ## Inspect the original system first
@@ -75,6 +75,40 @@ Do not load or port a guessed driver as part of this first installation.
 The pinned vendor SFC driver can expose either the complete chip or dynamic
 partitions. Its source is not proof that a particular kernel 4.9 image exposes
 a usable whole-chip interface. Preserve the inspection output for the test report.
+
+## Modern COPR kernel interface qualification
+
+BPI-M4-COPR now implements the original RTD1395 boot SFC through Linux 7.3.5
+SPI-NOR/MTD, starting with the r14 candidate. This controller is separate from
+the 40-pin header SPI. See the [kernel audit and qualification report](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/SPI-NOR.md).
+The static updater supplies userspace operations; it does not supply a kernel
+driver. The existing Media r13 development-board kernel has no MTD interface.
+
+The candidate publishes a complete NOR master named `bpi-m4-boot-nor` under
+controller `9801a800.flash-controller`, with a read-only `jedec_id` attribute.
+It accepts measured JEDEC `ef4018` (the bootloader formats this as `00ef4018`),
+Winbond W25Q128 family, 16,777,216 bytes and 4,096-byte minimum erase geometry.
+The actual `/dev/mtdN`, `/proc/mtd` and sysfs mapping must be recorded after
+booting the candidate. This expected geometry fits the updater's existing
+whole-chip NOR checks; no fixed `/dev/mtd0` target is introduced.
+
+Native regression build 11407232 passed all 24 tests and the clock guard.
+Server/Media kernel/devel builds 11407233/11407234 passed the native SFC,
+configuration, DTB/aperture, module ABI and matching devel checks. Both exact
+r14 pairs are published in COPR. Hardware enumeration and two matching
+complete captures remain pending.
+The user installs/reboots the kernel manually, then runs the kernel project's
+read-only capture helper from the board administrator terminal. It records
+actual device numbers, geometry and permissions, and keeps both complete
+captures private. Agents never run sudo, authenticate or write SPI flash.
+Do not relax character-device permissions. Root SSH is optional for those
+manual kernel qualification steps; the SSH installer above still requires
+its configured privileged account.
+
+Matching read-only captures qualify reading only. Erase/program, protected
+ranges, failure recovery, complete rollback and UART-observed cold boot remain
+separate manual tests. Do not apply an SPI update solely because this driver
+enumerates. Keep the working SD system and proven UART recovery path.
 
 ## Prepare through SSH
 
