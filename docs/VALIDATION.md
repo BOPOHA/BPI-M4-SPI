@@ -15,6 +15,13 @@ No SPI was flashed in this work. The new Linux 4.9 SSH/MTD path and original
 device installation/restoration cold boots remain unqualified. Use
 [SPI-INSTALL.md](SPI-INSTALL.md) to record the first user's test.
 
+[GitHub run 46292527461](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461)
+passed both RAM variant builds, native ARM64 static helper checks, all twelve
+regressions and bundle assembly. Both downloaded bundles passed their outer
+and contained SHA256 checks; the packaged 2 GiB preparer accepted the saved
+original capture and the packaged 1 GiB preparer rejected that 2 GiB DDR state.
+Artifact links and hashes are recorded in `validation.json` and the user guide.
+
 Historical hardware results describe earlier installed artifacts, not a rebuilt
 release candidate:
 

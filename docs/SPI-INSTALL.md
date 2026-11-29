@@ -13,16 +13,28 @@ console connected. Neither route reboots automatically.
 
 ## Download and verify
 
+Verified build: [run 46292527461](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461),
+source `485b0723fb9543fdb58af5af954fd8df8f5c0aba`. Both RAM variants,
+the static helper and twelve regressions passed. The downloaded tarballs and
+their contained file hashes were checked. This establishes build/integrity
+checks, not the first Linux 4.9 hardware installation.
+
+| Download | Tarball SHA256 |
+| --- | --- |
+| [1 GiB](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461/artifacts/15323210916) | `cd12690cc8f04af36a32440bb372351c98452182b26da05b880eedb166d8c667` |
+| [2 GiB](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461/artifacts/15323161216) | `10ee08c334ca7ed54096ec1bfed1a2944565f01cecdbd2a4b339d42b25a0e04f` |
+
 Open [SPI update workflow runs](https://github.com/BOPOHA/BPI-M4-SPI/actions/workflows/spi-update.yml).
 Choose a successful run of the reviewed source commit and download
 `bpi-m4-spi-update-2GB` (or `1GB`) from its Artifacts list. Artifacts expire
 after 90 days; a new run rebuilds them. GitHub login is required to download
 Actions artifacts. The workflow run summary records the tarball SHA256.
+Extract the artifact ZIP first when downloading through the browser.
 
 With the GitHub CLI, substitute that run's numerical ID:
 
 ```sh
-gh run download RUN_ID --repo BOPOHA/BPI-M4-SPI \
+gh run download 46292527461 --repo BOPOHA/BPI-M4-SPI \
   --name bpi-m4-spi-update-2GB --dir spi-download
 cd spi-download
 sha256sum --check --strict bpi-m4-spi-2GB.tar.gz.sha256

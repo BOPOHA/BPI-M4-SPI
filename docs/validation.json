@@ -65,5 +65,47 @@
     ]
   },
   "hardware_flashed": false,
-  "hardware_validated": false
+  "hardware_validated": false,
+  "spi_installer": {
+    "date": "2026-11-29",
+    "source_revision": "485b0723fb9543fdb58af5af954fd8df8f5c0aba",
+    "workflow_run": "https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461",
+    "workflow_conclusion": "success",
+    "regression_tests": 12,
+    "regular_user_mock_checks_passed": true,
+    "bundles": [
+      {
+        "dram_gib": 1,
+        "artifact_url": "https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461/artifacts/15323210916",
+        "tarball_sha256": "cd12690cc8f04af36a32440bb372351c98452182b26da05b880eedb166d8c667",
+        "rpm_sha256": "99ff105597e3cadbf145cdf826816d50ad27bbade42bb3d5aef35c780f5eef58",
+        "layout_bytes": 539152
+      },
+      {
+        "dram_gib": 2,
+        "artifact_url": "https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461/artifacts/15323161216",
+        "tarball_sha256": "10ee08c334ca7ed54096ec1bfed1a2944565f01cecdbd2a4b339d42b25a0e04f",
+        "rpm_sha256": "c8039de42ff775accecf9e8677dcf13a9a2fa0ff722d67a25bf017db0c28647f",
+        "layout_bytes": 539152
+      }
+    ],
+    "downloaded_tarball_and_file_hashes_verified": true,
+    "mtd_helper": {
+      "architecture": "aarch64",
+      "static": true,
+      "linux_abi_minimum": "3.7.0",
+      "bytes": 725104,
+      "sha256": "9418e2e74fc42fa0ed69fa978c4aa9bb5d2d35afcac34ae56a034fa7364b746c"
+    },
+    "file_preparation": {
+      "saved_original_2gib_capture_passed": true,
+      "wrong_1gib_ddr_rejected": true,
+      "outer_bytes_preserved": true,
+      "ram_writer_matches_historically_tested_binary": true,
+      "handoff_matches_historically_tested_binary": true
+    },
+    "hardware_flashed": false,
+    "vendor_linux_4_9_mtd_qualified": false,
+    "original_vendor_install_and_restore_cold_boots_qualified": false
+  }
 }
