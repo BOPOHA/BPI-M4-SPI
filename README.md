@@ -18,3 +18,8 @@ qualification; firmware redistribution rights remain unresolved.
 Licensing: extracted code retains GPL/LGPL and imported notices. Selected new
 standalone files use [As-Is Noncommercial terms](licenses/As-Is-Noncommercial.txt).
 See [license scope](LICENSE.md).
+
+[Modern SPI installation and rollback](docs/SPI-UPDATE.md) includes the tested
+UART path and the remaining installer work.
+[The eMMC boot reader TODO](docs/EMMC-BOOT-TODO.md) is separate and depends on
+COPR Linux RW/root-mount support for a usable eMMC OS.
