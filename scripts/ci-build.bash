@@ -11,12 +11,6 @@ chown -R builder:builder /repo
 # avoid nesting systemd-nspawn under Docker.
 printf "\nconfig_opts['isolation'] = 'simple'\n" >>/etc/mock/site-defaults.cfg
 cd /repo
-case $1 in
-    loader)
-        runuser -u builder -- make checks
-        runuser -u builder -- make spi "SPI_DRAM_GIB=$2" JOBS=8
-        runuser -u builder -- make test
-        ;;
-    installer) runuser -u builder -- ./scripts/build-spi-installer.bash ;;
-    *) exit 2 ;;
-esac
+[[ $1 == loader ]] || exit 2
+runuser -u builder -- make checks
+runuser -u builder -- make spi "SPI_DRAM_GIB=$2" JOBS=8

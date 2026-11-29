@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Prepare a board-local SPI update or rollback; never erase, write or reboot."""
+"""Prepare SPI images; explicit apply delegates flashing to upstream mtd-utils."""
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
@@ -9,8 +11,10 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 
 
 def require(ok, message):
@@ -36,7 +40,7 @@ def verify(directory, required):
 
 
 def discovery():
-    lines = [subprocess.check_output(['uname', '-a'], text=True).strip()]
+    lines = [subprocess.check_output(['uname', '-a'], universal_newlines=True).strip()]
     for path in [Path('/proc/mtd'), Path('/proc/device-tree/model')]:
         lines += [str(path), path.read_text().replace('\0', '') if path.exists() else '(not exposed)']
     for path in sorted(Path('/sys/class/mtd').glob('mtd*')):
@@ -50,29 +54,117 @@ def discovery():
     return '\n'.join(lines) + '\n'
 
 
+
+def device_info(device):
+    require(re.fullmatch(r'/dev/mtd[0-9]+', device), 'select a whole-chip /dev/mtdN character node')
+    node = os.stat(device, follow_symlinks=False)
+    require(stat.S_ISCHR(node.st_mode), 'expected a NOR MTD character device')
+    sysfs = Path('/sys/class/mtd') / Path(device).name
+    require((sysfs / 'dev').read_text().strip() == '%d:%d' %
+            (os.major(node.st_rdev), os.minor(node.st_rdev)), 'MTD node/sysfs identity mismatch')
+    erase = int((sysfs / 'erasesize').read_text())
+    require((sysfs / 'type').read_text().strip() == 'nor' and
+            int((sysfs / 'size').read_text()) == 16777216 and
+            4096 <= erase <= 65536 and not erase & (erase - 1), 'unsupported whole-chip NOR geometry')
+    return {'capacity': 16777216, 'erase_bytes': erase, 'type': 'NOR'}
+
+
+@contextmanager
+def locked_device(device):
+    fd = os.open(device, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def read_chip(device, output):
+    require(not output.exists(), 'capture file must be new')
+    subprocess.run(['mtd_debug', 'read', device, '0', '16777216', str(output)], check=True)
+    require(output.is_file() and not output.is_symlink() and output.stat().st_size == 16777216,
+            'MTD read did not produce a complete regular chip image')
+    with output.open('rb') as stream:
+        os.fsync(stream.fileno())
+    return output.read_bytes()
+
+
+def apply(device, stage):
+    verify(stage, ['SPIOLD.BIN', 'SPINEW.BIN', 'manifest.json', 'bpi-m4-spi-local'])
+    info = device_info(device)
+    manifest = json.loads((stage / 'manifest.json').read_text())
+    p = manifest['physical']
+    before, target = (stage / 'SPIOLD.BIN').read_bytes(), (stage / 'SPINEW.BIN').read_bytes()
+    start, count, erase = p['offset'], p['bytes'], p['erase_bytes']
+    require(all(type(n) is int for n in [start, count, erase]) and erase == info['erase_bytes'] and
+            start == 0x30800 // erase * erase and count >= 0 and count % erase == 0 and
+            start + count <= 0x200000, 'invalid bounded programming span')
+    require(len(before) == len(target) == 16777216 and before[:0x30800] == target[:0x30800] and
+            before[start + count:] == target[start + count:] and
+            hashlib.sha256(before).hexdigest() == manifest['before']['sha256'] and
+            hashlib.sha256(target).hexdigest() == manifest['target']['sha256'],
+            'stage changes preserved data or image identities')
+    help_text = subprocess.check_output(['flashcp', '--help'], universal_newlines=True)
+    require('--partition' in help_text, 'flashcp must support -p (only differing blocks)')
+    with locked_device(device), tempfile.TemporaryDirectory(prefix='readback-', dir=stage) as directory:
+        directory = Path(directory)
+        current = read_chip(device, directory / 'before.bin')
+        require(current == read_chip(device, directory / 'second.bin'), 'preflight chip reads differ')
+        if current == target:
+            print('Target already installed; no erase/write.')
+            return 0
+        require(count > 0 and current == before, 'physical chip differs from captured baseline; no erase/write')
+        try:
+            subprocess.run(['flashcp', '-p', '-v', str(stage / 'SPINEW.BIN'), device], check=True)
+            require(read_chip(device, directory / 'after.bin') == target, 'full target readback differs')
+        except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+            print('Programming failed: %s. Restoring saved original with flashcp.' % exc, file=sys.stderr)
+            try:
+                subprocess.run(['flashcp', '-p', '-v', str(stage / 'SPIOLD.BIN'), device], check=True)
+                require(read_chip(device, directory / 'restored.bin') == before, 'original readback differs')
+            except (ValueError, OSError, subprocess.CalledProcessError) as restore_error:
+                print('RESTORATION FAILED: %s. Keep power on; use UART recovery.' % restore_error, file=sys.stderr)
+                return 3
+            print('Original full chip verified after restoration; update failed.', file=sys.stderr)
+            return 2
+    print('Target full chip verified. No reboot performed.')
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    sub = parser.add_subparsers(dest='mode', required=True)
-    forward = sub.add_parser('prepare')
+    sub = parser.add_subparsers(dest='mode')
+    forward = sub.add_parser('prepare', help='read-only preparation')
     forward.add_argument('device', help='observed whole-chip /dev/mtdN character node')
     forward.add_argument('dram_gib', type=int, choices=[1, 2])
     forward.add_argument('board', help='private board label')
     forward.add_argument('work_dir', help='new private directory outside source cleanup paths')
-    restore = sub.add_parser('rollback')
+    restore = sub.add_parser('rollback', help='read-only restoration preparation')
     restore.add_argument('device')
     restore.add_argument('original_stage', help='saved forward preparation stage directory')
     restore.add_argument('work_dir')
+    program = sub.add_parser('apply', help='user-invoked flashcp programming and verification')
+    program.add_argument('device')
+    program.add_argument('stage')
     args = parser.parse_args()
+    if args.mode is None:
+        parser.error('choose prepare, rollback or apply')
     os.umask(0o077)
     try:
-        require(sys.version_info >= (3, 8), 'Python 3.8 or later is required')
-        require(re.fullmatch(r'/dev/mtd[0-9]+', args.device), 'select a whole-chip /dev/mtdN character node')
-        for command in ['openssl', 'sha256sum', 'uname']:
-            require(shutil.which(command), 'missing board dependency: ' + command)
+        require(sys.version_info >= (3, 6), 'Python 3.6 or later is required')
+        for command in ['mtd_debug', 'flashcp', 'sha256sum']:
+            require(shutil.which(command), 'missing board dependency: ' + command + ' (install native mtd-utils)')
+        if args.mode == 'apply':
+            result = apply(args.device, Path(args.stage).resolve())
+            if result:
+                parser.exit(result)
+            return
+        require(shutil.which('openssl'), 'missing board dependency: openssl')
         bundle = Path(__file__).resolve().parent
-        verify(bundle, ['bpi-m4-spi-local', 'prepare-spi-update.py', 'spi-mtd-aarch64',
-                        'spi-boot-region.bin', 'spi-layout.json', 'header-key.bin',
-                        'build-audit.json', 'SPICRC.BIN', 'handoff-template.bin'])
+        verify(bundle, ['bpi-m4-spi-local', 'prepare-spi-update.py', 'spi-boot-region.bin',
+                        'spi-layout.json', 'header-key.bin', 'build-audit.json',
+                        'SPICRC.BIN', 'handoff-template.bin'])
+        info = device_info(args.device)
         original = None
         if args.mode == 'rollback':
             original = Path(args.original_stage).resolve()
@@ -85,24 +177,12 @@ def main():
         work.mkdir(mode=0o700)
         work = work.resolve()
         (work / 'discovery.txt').write_text(discovery())
-        helper = work / 'spi-mtd'
-        shutil.copyfile(bundle / 'spi-mtd-aarch64', helper)
-        helper.chmod(0o700)
-        print('Capturing the complete NOR twice; preparation never calls apply.', flush=True)
-        result = subprocess.check_output([str(helper), 'capture', args.device,
-                                          str(work / 'SPIA.BIN'), str(work / 'SPIB.BIN')], text=True)
-        (work / 'capture.json').write_text(result)
-        capture = json.loads(result)
-        erase = capture['erase_bytes']
-        require(capture.get('capacity') == 16777216 and capture.get('type') == 'NOR' and
-                type(erase) is int and 4096 <= erase <= 65536 and not erase & (erase - 1),
-                'unsupported captured NOR geometry')
+        (work / 'capture.json').write_text(json.dumps(info) + '\n')
         a, b = work / 'SPIA.BIN', work / 'SPIB.BIN'
-        require(a.stat().st_size == b.stat().st_size == 16777216 and
-                hashlib.sha256(a.read_bytes()).digest() == hashlib.sha256(b.read_bytes()).digest(),
-                'full-chip captures differ or are truncated')
+        with locked_device(args.device):
+            require(read_chip(args.device, a) == read_chip(args.device, b), 'full-chip captures differ')
         with (work / 'SHA256SUMS').open('w') as sums:
-            for name in ['SPIA.BIN', 'SPIB.BIN', 'capture.json', 'discovery.txt', 'spi-mtd']:
+            for name in ['SPIA.BIN', 'SPIB.BIN', 'capture.json', 'discovery.txt']:
                 sums.write(hashlib.sha256((work / name).read_bytes()).hexdigest() + '  ' + name + '\n')
         stage = work / 'stage'
         command = [sys.executable, str(bundle / 'prepare-spi-update.py')]
@@ -112,30 +192,28 @@ def main():
         else:
             command += ['rollback', '--current', str(a), '--original', str(original / 'SPIOLD.BIN'),
                         '--recovery-stage', str(original)]
-        command += ['--erase-bytes', str(erase), '--output', str(stage)]
+        command += ['--erase-bytes', str(info['erase_bytes']), '--output', str(stage)]
         subprocess.run(command, check=True)
-        shutil.copyfile(helper, stage / 'spi-mtd')
-        (stage / 'spi-mtd').chmod(0o700)
+        shutil.copyfile(__file__, stage / 'bpi-m4-spi-local')
         with (stage / 'SHA256SUMS').open('a') as sums:
-            sums.write(hashlib.sha256((stage / 'spi-mtd').read_bytes()).hexdigest() + '  spi-mtd\n')
-        verify(stage, ['SPIOLD.BIN', 'SPINEW.BIN', 'manifest.json', 'spi-mtd'])
+            sums.write(hashlib.sha256((stage / 'bpi-m4-spi-local').read_bytes()).hexdigest() + '  bpi-m4-spi-local\n')
+        verify(stage, ['SPIOLD.BIN', 'SPINEW.BIN', 'manifest.json', 'bpi-m4-spi-local'])
         physical = json.loads((stage / 'manifest.json').read_text())['physical']
-        require(physical['erase_bytes'] == erase, 'stage erase size differs from captured geometry')
         print('Prepared files: ' + str(work))
         print('Keep this private directory and a copy on another device for recovery.')
         if physical['bytes'] == 0:
             print('Target already matches the captured chip; no programming is needed.')
         else:
-            apply = 'cd ' + shlex.quote(str(stage)) + ' && sha256sum --check --strict SHA256SUMS && '
-            apply += shlex.join(['./spi-mtd', 'apply', args.device, 'SPIOLD.BIN', 'SPINEW.BIN',
-                                 str(physical['offset']), str(physical['bytes']), str(erase)])
-            (stage / 'APPLY.txt').write_text(apply + '\n')
-            print('Review discovery.txt, stage/manifest.json and the recovery instructions.')
+            command = 'cd ' + shlex.quote(str(stage)) + ' && '
+            command += ' '.join(shlex.quote(arg) for arg in
+                                ['python3', './bpi-m4-spi-local', 'apply', args.device, '.'])
+            (stage / 'APPLY.txt').write_text(command + '\n')
+            print('Review discovery.txt, stage/manifest.json and recovery instructions.')
             print('After hardware write qualification, run this yourself in an administrator terminal:')
-            print(apply)
+            print(command)
         print('No SPI write or reboot was performed by preparation.')
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
-        parser.exit(1, 'Board-local SPI preparation failed: %s\n' % exc)
+        parser.exit(1, 'SPI operation failed: %s\n' % exc)
 
 
 if __name__ == '__main__':

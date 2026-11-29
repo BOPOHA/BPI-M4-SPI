@@ -13,28 +13,18 @@ console connected. Neither route reboots automatically.
 
 ## Download and verify
 
-Verified build: [run 46292527461](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461),
-source `485b0723fb9543fdb58af5af954fd8df8f5c0aba`. Both RAM variants,
-the static helper and twelve regressions passed. The downloaded tarballs and
-their contained file hashes were checked. This establishes build/integrity
-checks, not the first Linux 4.9 hardware installation.
-
-| Download | Tarball SHA256 |
-| --- | --- |
-| [1 GiB](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461/artifacts/15323210916) | `cd12690cc8f04af36a32440bb372351c98452182b26da05b880eedb166d8c667` |
-| [2 GiB](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461/artifacts/15323161216) | `10ee08c334ca7ed54096ec1bfed1a2944565f01cecdbd2a4b339d42b25a0e04f` |
-
 Open [SPI update workflow runs](https://github.com/BOPOHA/BPI-M4-SPI/actions/workflows/spi-update.yml).
-Choose a successful run of the reviewed source commit and download
-`bpi-m4-spi-update-2GB` (or `1GB`) from its Artifacts list. Artifacts expire
-after 90 days; a new run rebuilds them. GitHub login is required to download
-Actions artifacts. The workflow run summary records the tarball SHA256.
-Extract the artifact ZIP first when downloading through the browser.
+Choose a successful run whose source uses native `mtd-utils`, then download
+`bpi-m4-spi-update-2GB` (or `1GB`) from its Artifacts list. Earlier runs
+46292527461 and 46320155502 contain the retired custom MTD helper; use a newer
+bundle for this guide. Artifacts expire after 90 days; a new run rebuilds them.
+GitHub login is required for Actions downloads. The run summary records the
+outer tarball SHA256. Extract the artifact ZIP first in browser downloads.
 
-With the GitHub CLI, substitute that run's numerical ID:
+With an already configured GitHub CLI, replace `RUN_ID` with that run's ID:
 
 ```sh
-gh run download 46292527461 --repo BOPOHA/BPI-M4-SPI \
+gh run download RUN_ID --repo BOPOHA/BPI-M4-SPI \
   --name bpi-m4-spi-update-2GB --dir spi-download
 cd spi-download
 sha256sum --check --strict bpi-m4-spi-2GB.tar.gz.sha256
@@ -46,13 +36,16 @@ sha256sum --check --strict SHA256SUMS
 Compare the tarball hash with the selected workflow's summary. Checksums
 detect changed files; select a trusted repository/run for source authenticity.
 The build audit records the RAM variant, pinned U-Boot/BSP revisions and RPM
-identity. All binaries are built in regular-user Mock with current Fedora
-tools. The ARM64 MTD helper is static so the vendor system's older glibc is
-not a dependency. It uses the existing Linux NOR MTD interface.
+identity. The loader is built in regular-user Mock with current Fedora tools.
+Linux read/erase/write operations use the board's native distribution `mtd-utils`;
+no custom flasher or x86_64 executable is installed on the ARM64 board.
 
-The Fedora/Linux **host** running preparation needs Bash, Python 3.8 or later,
-OpenSSL, OpenSSH, coreutils and the downloaded bundle. The board needs SSH
-root access and `sha256sum`; no DNF, compiler, Python or jq is needed there.
+The SSH **host** needs Bash, OpenSSH, coreutils and the downloaded bundle.
+The **board** needs Python 3.6 or later, OpenSSL, coreutils and native
+`mtd-utils`, including `mtd_debug` and `flashcp` with `-p` support. The user
+installs dependencies manually in an administrator terminal; preparation does
+not install packages or request privileges. Manual UART preparation instead
+needs Python/OpenSSL on the host. See [board-local instructions](SPI-LOCAL.md).
 If root SSH access is not configured, the user prepares it manually using
 their existing administrator terminal. Agents do not run sudo or authenticate.
 
@@ -81,8 +74,9 @@ a usable whole-chip interface. Preserve the inspection output for the test repor
 BPI-M4-COPR now implements the original RTD1395 boot SFC through Linux 7.3.5
 SPI-NOR/MTD, starting with the r14 candidate. This controller is separate from
 the 40-pin header SPI. See the [kernel audit and qualification report](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/SPI-NOR.md).
-The static updater supplies userspace operations; it does not supply a kernel
-driver. The existing Media r13 development-board kernel has no MTD interface.
+The distribution MTD utilities supply userspace operations; they do not
+supply a kernel driver. The existing Media r13 development-board kernel has
+no MTD interface.
 
 The candidate publishes a complete NOR master named `bpi-m4-boot-nor` under
 controller `9801a800.flash-controller`, with a read-only `jedec_id` attribute.
@@ -120,7 +114,8 @@ bash ./bpi-m4-install-spi root@BOARD /dev/mtdN /root/spi-test \
 ```
 
 Use `1` for a confirmed 1 GiB board. Both local and remote directories must
-be new. Preparation checks bundle hashes, captures the complete chip twice,
+be new. The board runs the preparation described in `SPI-LOCAL.md`. It checks
+bundle hashes, captures the complete chip twice,
 requires identical reads, and saves both copies privately on the board and
 host. No flash write occurs. Keep the host directory outside a source checkout
 so cleanup cannot remove it; do not upload it to GitHub.
@@ -138,26 +133,31 @@ new header/payload onto the actual chip image and preserves every other byte,
 including factory data at `0x200000`. It derives the erase span from this
 candidate and actual erase size, saving the old span and full image for rollback.
 
-Review `discovery.txt`, `stage/manifest.json` and `stage/UART.txt`. The manifest
+Review `work/discovery.txt`, `work/stage/manifest.json` and
+`work/stage/UART.txt`. The manifest
 records before/target SHA256 and CRC32, logical/physical ranges and build inputs.
 The script stages and verifies the target on the board, then prints the exact
-SSH apply command and saves its remote portion in `stage/APPLY.txt`.
+SSH apply command and saves its remote portion in `work/stage/APPLY.txt`.
 
 ## Install and verify
 
-Run that printed command yourself. The helper rechecks the physical chip
-against the saved baseline before the first erase. If it already equals the
-target, it performs no write. It programs only the prepared erase blocks,
-checks each block blank before writing, verifies each written block, then
-compares all 16,777,216 chip bytes with the target.
+Run that printed command yourself. The script rechecks two complete physical
+chip reads against the saved baseline before programming. If the chip already
+equals the target, it performs no write. Upstream `flashcp -p -v` compares erase
+blocks and erases/programs/verifies only differing blocks. The prepared full
+image preserves board data, so matching ROM, parameters and factory blocks
+remain untouched. The script then reads all 16,777,216 bytes using `mtd_debug`
+and compares them with the target. Do not use ordinary `flashcp` without `-p`,
+`flashcp -A`, or the downloaded boot-region file directly on the whole chip.
 
 If a write/check fails, it attempts to restore and verify the original image
-using the same span. Exit status `2` means the update failed and restoration
+using `flashcp -p` and a complete readback. Exit status `2` means the update
+failed and restoration
 verified; `3` means restoration failed. In either case, keep the console and
 power on until you have inspected the result. This recovery attempt is not
 a watchdog or a second persistent firmware slot.
 
-On success require `Target full chip verified: all 16777216 bytes equal`.
+On success require `Target full chip verified. No reboot performed.`
 Save the command output. Shut down Linux cleanly using your administrator
 terminal, disconnect power for at least five seconds, insert the separately
 prepared new SD OS, leave SW2=0, and reconnect power.
@@ -245,8 +245,9 @@ python3 ./prepare-spi-update.py rollback \
 The tool derives the union of changed bytes, so later candidates of different
 sizes can also be restored from the full original image. Its baseline must
 match the currently installed chip; do not reuse an obsolete target identity.
-Stage the restored files and use the same verified MTD helper if the currently
-running kernel has a qualified NOR MTD interface. Our current kernel has none.
+For Linux restoration with a qualified NOR MTD interface, use the board-local
+rollback command in `SPI-LOCAL.md`; it captures the current chip again. Older
+kernels without that interface require the UART route below.
 
 For modern-U-Boot UART restoration, original preparation saves the plaintext
 vendor U-Boot component as private `SPIWR.BIN` when recognized, and creates

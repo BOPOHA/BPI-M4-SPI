@@ -254,7 +254,7 @@ def rollback(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    sub = parser.add_subparsers(dest='mode', required=True)
+    sub = parser.add_subparsers(dest='mode')
     forward = sub.add_parser('prepare')
     forward.add_argument('--bundle', required=True)
     forward.add_argument('--baseline', required=True)
@@ -270,6 +270,8 @@ def main():
     restore.add_argument('--output', required=True)
     restore.add_argument('--recovery-stage', help='saved forward stage; verify and carry its UART helpers')
     args = parser.parse_args()
+    if args.mode is None:
+        parser.error('choose prepare or rollback')
     try:
         if args.mode == 'prepare':
             result = prepare(args)

@@ -20,7 +20,8 @@ standalone files use [As-Is Noncommercial terms](licenses/As-Is-Noncommercial.tx
 See [license scope](LICENSE.md).
 
 [Download and test the SPI upgrade](docs/SPI-INSTALL.md): GitHub Actions builds
-1/2 GiB loader bundles and a static ARM64 SSH/MTD helper, with SHA256s.
+1/2 GiB loader bundles and preparation scripts, with SHA256s. Linux flashing
+uses the board's native `mtd-utils` (`mtd_debug` and `flashcp -p`).
 Preparation saves the actual chip automatically and emits a manual apply
 command. The original Linux 4.9 flash path awaits hardware qualification.
 [Run preparation and rollback directly on the board](docs/SPI-LOCAL.md) with

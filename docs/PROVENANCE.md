@@ -51,9 +51,10 @@ They retain GPL-2.0-or-later notices. The handoff size is filled from the
 actual original loader captured during preparation, not an SDK build.
 The vendor loader/captured factory data stays in the operator's private stage.
 
-`src/installer/spi-mtd.c` uses Linux's public NOR MTD ioctl ABI. It does not
-import or port the vendor driver. The original kernel's `rtk_sfc.c` mapping
-must be checked before its first hardware test: it can register a whole chip
-or cmdline-selected partitions. The build's header key is derived from the
-pinned BSP's three existing mode-97 inputs; it is a format-decoding input,
-not a board OTP key or a claim of secure boot authentication.
+Linux capture/program operations delegate to the board's native distribution
+`mtd-utils`: `mtd_debug` for readback and `flashcp -p` for differing-block
+programming. The repository no longer ships a custom MTD C flasher. The
+original kernel's `rtk_sfc.c` mapping must still be checked before hardware
+tests: it can register a whole chip or cmdline-selected partitions. The build's
+header key is derived from the pinned BSP's existing mode-97 inputs; it is a
+format-decoding input, not a board OTP key or secure boot authentication.

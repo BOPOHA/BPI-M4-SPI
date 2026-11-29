@@ -5,32 +5,21 @@ packer/crypto comparisons, DDR/FSBL checks, layout and secondary-entry disassemb
 All four controller fault regressions passed in regular-user Mock. Exact source,
 artifact and tool identities are in [validation.json](validation.json).
 
-The SPI installer now has twelve passing regressions, including the actual
-MTD apply/program functions with injected erase/write faults, baseline mismatch,
-no-op detection and restoration. The 2 GiB bundle build passed in regular-user
-Mock. Preparing from the saved original 16 MiB chip captures preserved outer
-bytes and extracted the exact historically tested 527,776-byte RAM writer;
-the generated 76-byte handoff also matched the tested helper byte for byte.
-No SPI was flashed in this work. The new Linux 4.9 SSH/MTD path and original
-device installation/restoration cold boots remain unqualified. Use
-[SPI-INSTALL.md](SPI-INSTALL.md) to record the first user's test.
+The current Linux updater uses upstream distribution `mtd-utils`, rather than
+an in-repository C flasher. Software checks exercise read-only local and SSH
+preparation, `flashcp -p` delegation, complete readback, stale-baseline/no-op
+checks, failure restoration and regeneration of original UART recovery helpers.
+All thirteen regressions passed locally and in regular-user Mock. Local
+bundle assembly and complete file hashes passed. Hardware reads, writes and
+rollback with this backend remain unqualified.
 
-[GitHub run 46292527461](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461)
-passed both RAM variant builds, native ARM64 static helper checks, all twelve
-regressions and bundle assembly. Both downloaded bundles passed their outer
-and contained SHA256 checks; the packaged 2 GiB preparer accepted the saved
-original capture and the packaged 1 GiB preparer rejected that 2 GiB DDR state.
-Artifact links and hashes are recorded in `validation.json` and the user guide.
-
-Board-local preparation and rollback now pass fourteen regressions both locally
-and in regular-user Mock. The new flow verifies the bundle and original stage,
-captures the current chip twice, generates a manual apply command and carries
-the original UART recovery helpers with regenerated rollback image hashes.
-Integration fixtures reject missing checksums, mismatched captures, overwritten
-work directories and changed original images; their fake MTD helper rejects
-any attempt to call apply during preparation. Local bundle assembly and every
-contained hash passed. This is software evidence; no physical SPI read or write
-was performed for the board-local flow. See [SPI-LOCAL.md](SPI-LOCAL.md).
+Earlier runs [46292527461](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46292527461)
+and [46320155502](https://github.com/BOPOHA/BPI-M4-SPI/actions/runs/46320155502)
+passed their historical 12/14-test suites and artifact checks, including the
+now-retired static helper. These are historical results, not downloads for the
+current `mtd-utils` guide. The earlier source and hashes remain in Git history
+and `validation.json`. Use a successful newer workflow run and
+[SPI-LOCAL.md](SPI-LOCAL.md) or [SPI-INSTALL.md](SPI-INSTALL.md).
 
 Historical hardware results describe earlier installed artifacts, not a rebuilt
 release candidate:

@@ -106,6 +106,7 @@
     },
     "hardware_flashed": false,
     "vendor_linux_4_9_mtd_qualified": false,
-    "original_vendor_install_and_restore_cold_boots_qualified": false
+    "original_vendor_install_and_restore_cold_boots_qualified": false,
+    "status": "historical; custom helper retired in favor of native mtd-utils"
   }
 }
