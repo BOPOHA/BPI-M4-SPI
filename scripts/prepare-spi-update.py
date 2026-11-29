@@ -226,6 +226,32 @@ def prepare(args):
                        'ram_writer': identity(writer) if 'SPIWR.BIN' in helpers else None}, helpers)
 
 
+def rollback(args):
+    current, original = read_file(args.current), read_file(args.original)
+    helpers = {}
+    extra = {'operation': 'rollback'}
+    if args.recovery_stage:
+        saved = Path(args.recovery_stage)
+        manifest = json.loads(read_file(saved / 'manifest.json'))
+        require(manifest.get('format') == 'bpi-m4-spi-update-v1' and
+                manifest.get('before') == identity(original),
+                'recovery stage does not describe the original chip image')
+        limits = {'SPICRC.BIN': 88, 'SPIHAND.BIN': 76, 'SPIWR.BIN': 0xc0000}
+        for name, expected in manifest.get('helpers', {}).items():
+            require(name in limits, 'unsupported recovery helper')
+            data = read_file(saved / name, limits[name])
+            require(identity(data) == expected, 'saved recovery helper digest failed: ' + name)
+            helpers[name] = data
+        require('SPICRC.BIN' in helpers and len(helpers['SPICRC.BIN']) == 88 and
+                ('SPIWR.BIN' in helpers) == ('SPIHAND.BIN' in helpers),
+                'incomplete recovery helper set')
+        if 'SPIHAND.BIN' in helpers:
+            require(len(helpers['SPIHAND.BIN']) == 76, 'invalid recovery handoff size')
+        extra.update({name: manifest[name] for name in ['board', 'chip_id', 'dram_gib', 'ram_writer']
+                      if name in manifest})
+    return emit_stage(current, original, args.erase_bytes, args.output, extra, helpers)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='mode', required=True)
@@ -237,18 +263,18 @@ def main():
     forward.add_argument('--board', required=True, help='your private board label')
     forward.add_argument('--erase-bytes', type=int, default=4096)
     forward.add_argument('--output', required=True)
-    rollback = sub.add_parser('rollback')
-    rollback.add_argument('--current', required=True)
-    rollback.add_argument('--original', required=True)
-    rollback.add_argument('--erase-bytes', type=int, default=4096)
-    rollback.add_argument('--output', required=True)
+    restore = sub.add_parser('rollback')
+    restore.add_argument('--current', required=True)
+    restore.add_argument('--original', required=True)
+    restore.add_argument('--erase-bytes', type=int, default=4096)
+    restore.add_argument('--output', required=True)
+    restore.add_argument('--recovery-stage', help='saved forward stage; verify and carry its UART helpers')
     args = parser.parse_args()
     try:
         if args.mode == 'prepare':
             result = prepare(args)
         else:
-            result = emit_stage(read_file(args.current), read_file(args.original),
-                                args.erase_bytes, args.output, {'operation': 'rollback'})
+            result = rollback(args)
         print(json.dumps(result['physical']))
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         parser.exit(1, 'SPI preparation failed: %s\n' % exc)

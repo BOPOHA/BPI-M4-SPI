@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Prepare a board-local SPI update or rollback; never erase, write or reboot."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def verify(directory, required):
+    sums = directory / 'SHA256SUMS'
+    require(sums.is_file() and not sums.is_symlink() and sums.stat().st_size < 1048576,
+            'missing or invalid SHA256SUMS: ' + str(directory))
+    names = set()
+    for line in sums.read_text().splitlines():
+        match = re.fullmatch(r'([0-9a-f]{64})  ([A-Za-z0-9._-]+)', line)
+        require(match is not None, 'unsupported checksum entry')
+        name = match[2]
+        require(name not in names and name not in ('.', '..'), 'duplicate/invalid checksum entry')
+        path = directory / name
+        require(not path.is_symlink() and path.is_file(), 'checksummed input is not a regular file: ' + name)
+        names.add(name)
+    require(set(required) <= names, 'required files missing from SHA256SUMS')
+    subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=directory, check=True)
+
+
+def discovery():
+    lines = [subprocess.check_output(['uname', '-a'], text=True).strip()]
+    for path in [Path('/proc/mtd'), Path('/proc/device-tree/model')]:
+        lines += [str(path), path.read_text().replace('\0', '') if path.exists() else '(not exposed)']
+    for path in sorted(Path('/sys/class/mtd').glob('mtd*')):
+        if not re.fullmatch(r'mtd[0-9]+', path.name):
+            continue
+        lines.append(str(path.resolve()))
+        for name in ['name', 'type', 'size', 'erasesize', 'jedec_id']:
+            item = path / name
+            if item.exists():
+                lines.append(name + ': ' + item.read_text().strip())
+    return '\n'.join(lines) + '\n'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='mode', required=True)
+    forward = sub.add_parser('prepare')
+    forward.add_argument('device', help='observed whole-chip /dev/mtdN character node')
+    forward.add_argument('dram_gib', type=int, choices=[1, 2])
+    forward.add_argument('board', help='private board label')
+    forward.add_argument('work_dir', help='new private directory outside source cleanup paths')
+    restore = sub.add_parser('rollback')
+    restore.add_argument('device')
+    restore.add_argument('original_stage', help='saved forward preparation stage directory')
+    restore.add_argument('work_dir')
+    args = parser.parse_args()
+    os.umask(0o077)
+    try:
+        require(sys.version_info >= (3, 8), 'Python 3.8 or later is required')
+        require(re.fullmatch(r'/dev/mtd[0-9]+', args.device), 'select a whole-chip /dev/mtdN character node')
+        for command in ['openssl', 'sha256sum', 'uname']:
+            require(shutil.which(command), 'missing board dependency: ' + command)
+        bundle = Path(__file__).resolve().parent
+        verify(bundle, ['bpi-m4-spi-local', 'prepare-spi-update.py', 'spi-mtd-aarch64',
+                        'spi-boot-region.bin', 'spi-layout.json', 'header-key.bin',
+                        'build-audit.json', 'SPICRC.BIN', 'handoff-template.bin'])
+        original = None
+        if args.mode == 'rollback':
+            original = Path(args.original_stage).resolve()
+            verify(original, ['SPIOLD.BIN', 'SPINEW.BIN', 'manifest.json'])
+        work = Path(args.work_dir).absolute()
+        require(not work.exists() and not work.is_symlink(), 'choose a new WORK_DIR; captures must not be overwritten')
+        require(work.parent.is_dir(), 'WORK_DIR parent must already exist')
+        require(shutil.disk_usage(work.parent).free >= 128 * 1024 * 1024,
+                'at least 128 MiB free is required for this preparation')
+        work.mkdir(mode=0o700)
+        work = work.resolve()
+        (work / 'discovery.txt').write_text(discovery())
+        helper = work / 'spi-mtd'
+        shutil.copyfile(bundle / 'spi-mtd-aarch64', helper)
+        helper.chmod(0o700)
+        print('Capturing the complete NOR twice; preparation never calls apply.', flush=True)
+        result = subprocess.check_output([str(helper), 'capture', args.device,
+                                          str(work / 'SPIA.BIN'), str(work / 'SPIB.BIN')], text=True)
+        (work / 'capture.json').write_text(result)
+        capture = json.loads(result)
+        erase = capture['erase_bytes']
+        require(capture.get('capacity') == 16777216 and capture.get('type') == 'NOR' and
+                type(erase) is int and 4096 <= erase <= 65536 and not erase & (erase - 1),
+                'unsupported captured NOR geometry')
+        a, b = work / 'SPIA.BIN', work / 'SPIB.BIN'
+        require(a.stat().st_size == b.stat().st_size == 16777216 and
+                hashlib.sha256(a.read_bytes()).digest() == hashlib.sha256(b.read_bytes()).digest(),
+                'full-chip captures differ or are truncated')
+        with (work / 'SHA256SUMS').open('w') as sums:
+            for name in ['SPIA.BIN', 'SPIB.BIN', 'capture.json', 'discovery.txt', 'spi-mtd']:
+                sums.write(hashlib.sha256((work / name).read_bytes()).hexdigest() + '  ' + name + '\n')
+        stage = work / 'stage'
+        command = [sys.executable, str(bundle / 'prepare-spi-update.py')]
+        if args.mode == 'prepare':
+            command += ['prepare', '--bundle', str(bundle), '--baseline', str(a),
+                        '--second-read', str(b), '--dram-gib', str(args.dram_gib), '--board', args.board]
+        else:
+            command += ['rollback', '--current', str(a), '--original', str(original / 'SPIOLD.BIN'),
+                        '--recovery-stage', str(original)]
+        command += ['--erase-bytes', str(erase), '--output', str(stage)]
+        subprocess.run(command, check=True)
+        shutil.copyfile(helper, stage / 'spi-mtd')
+        (stage / 'spi-mtd').chmod(0o700)
+        with (stage / 'SHA256SUMS').open('a') as sums:
+            sums.write(hashlib.sha256((stage / 'spi-mtd').read_bytes()).hexdigest() + '  spi-mtd\n')
+        verify(stage, ['SPIOLD.BIN', 'SPINEW.BIN', 'manifest.json', 'spi-mtd'])
+        physical = json.loads((stage / 'manifest.json').read_text())['physical']
+        require(physical['erase_bytes'] == erase, 'stage erase size differs from captured geometry')
+        print('Prepared files: ' + str(work))
+        print('Keep this private directory and a copy on another device for recovery.')
+        if physical['bytes'] == 0:
+            print('Target already matches the captured chip; no programming is needed.')
+        else:
+            apply = 'cd ' + shlex.quote(str(stage)) + ' && sha256sum --check --strict SHA256SUMS && '
+            apply += shlex.join(['./spi-mtd', 'apply', args.device, 'SPIOLD.BIN', 'SPINEW.BIN',
+                                 str(physical['offset']), str(physical['bytes']), str(erase)])
+            (stage / 'APPLY.txt').write_text(apply + '\n')
+            print('Review discovery.txt, stage/manifest.json and the recovery instructions.')
+            print('After hardware write qualification, run this yourself in an administrator terminal:')
+            print(apply)
+        print('No SPI write or reboot was performed by preparation.')
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
+        parser.exit(1, 'Board-local SPI preparation failed: %s\n' % exc)
+
+
+if __name__ == '__main__':
+    main()

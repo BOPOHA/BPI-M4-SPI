@@ -23,6 +23,8 @@ See [license scope](LICENSE.md).
 1/2 GiB loader bundles and a static ARM64 SSH/MTD helper, with SHA256s.
 Preparation saves the actual chip automatically and emits a manual apply
 command. The original Linux 4.9 flash path awaits hardware qualification.
+[Run preparation and rollback directly on the board](docs/SPI-LOCAL.md) with
+Python 3/OpenSSL and a qualified whole-chip NOR MTD interface.
 [SPI installation and rollback details](docs/SPI-UPDATE.md) retain UART evidence.
 [The eMMC boot reader TODO](docs/EMMC-BOOT-TODO.md) is separate and depends on
 COPR Linux RW/root-mount support for a usable eMMC OS.

@@ -22,6 +22,16 @@ and contained SHA256 checks; the packaged 2 GiB preparer accepted the saved
 original capture and the packaged 1 GiB preparer rejected that 2 GiB DDR state.
 Artifact links and hashes are recorded in `validation.json` and the user guide.
 
+Board-local preparation and rollback now pass fourteen regressions both locally
+and in regular-user Mock. The new flow verifies the bundle and original stage,
+captures the current chip twice, generates a manual apply command and carries
+the original UART recovery helpers with regenerated rollback image hashes.
+Integration fixtures reject missing checksums, mismatched captures, overwritten
+work directories and changed original images; their fake MTD helper rejects
+any attempt to call apply during preparation. Local bundle assembly and every
+contained hash passed. This is software evidence; no physical SPI read or write
+was performed for the board-local flow. See [SPI-LOCAL.md](SPI-LOCAL.md).
+
 Historical hardware results describe earlier installed artifacts, not a rebuilt
 release candidate:
 

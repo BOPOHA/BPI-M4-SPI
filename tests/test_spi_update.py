@@ -292,3 +292,95 @@ for source in args[:-1]: shutil.copy2(path(source),path(args[-1]))
         self.assertEqual(json.loads((self.path / 'local' / 'capture.json').read_text())['erase_bytes'], 4096)
         self.assertEqual((self.path / 'remote' / 'SPINEW.BIN').read_bytes(),
                          (stage / 'SPINEW.BIN').read_bytes())
+
+    def local_bundle(self):
+        for name in ['bpi-m4-spi-local', 'prepare-spi-update.py']:
+            shutil.copy2(ROOT / 'scripts' / name, self.bundle / name)
+        # Recognizable vendor writer exercises carrying recovery files and
+        # regenerating RAM handoff hashes for the rollback's actual images.
+        original = bytearray(self.original)
+        offset = prep.HEADER + 96 + 600
+        marker = b'U-Boot 2015.07\0rtkspi'
+        original[offset:offset + len(marker)] = marker
+        self.original = bytes(original)
+        for name in ['a.bin', 'b.bin']:
+            (self.path / name).write_bytes(self.original)
+        template = bytearray(76)
+        struct.pack_into('<II', template, 12, 0xd2800002, 0xf2a00002)
+        (self.bundle / 'handoff-template.bin').write_bytes(template)
+        helper = self.bundle / 'spi-mtd-aarch64'
+        helper.write_text('''#!/usr/bin/python3
+import json,os,shutil,sys
+assert sys.argv[1]=='capture', 'Preparation must never call apply'
+for target in sys.argv[3:]: shutil.copyfile(os.environ['SPI_FIXTURE_BASELINE'],target)
+if os.environ.get('SPI_FIXTURE_MISMATCH'):
+ with open(sys.argv[4],'r+b') as f: f.write(b'x')
+print(json.dumps({'capacity':16777216,'erase_bytes':4096,'type':'NOR'}))
+''')
+        helper.chmod(0o755)
+        (self.bundle / 'SHA256SUMS').write_text(''.join(
+            prep.digest(p.read_bytes()) + '  ' + p.name + '\n'
+            for p in self.bundle.iterdir() if p.name != 'SHA256SUMS'))
+        return dict(os.environ, SPI_FIXTURE_BASELINE=str(self.path / 'a.bin'))
+
+    def test_board_local_update_and_fresh_capture_rollback_without_apply(self):
+        env = self.local_bundle()
+        script = self.bundle / 'bpi-m4-spi-local'
+        work = self.path / 'user install'
+        result = subprocess.run(['python3', script, 'prepare', '/dev/mtd7', '2',
+                                 'user-m4', work], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        stage = work / 'stage'
+        self.assertIn("cd '" + str(stage) + "'", (stage / 'APPLY.txt').read_text())
+        self.assertIn('./spi-mtd apply /dev/mtd7', (stage / 'APPLY.txt').read_text())
+        self.assertEqual((stage / 'SPIOLD.BIN').read_bytes(), self.original)
+        installed = (stage / 'SPINEW.BIN').read_bytes()
+        env['SPI_FIXTURE_BASELINE'] = str(stage / 'SPINEW.BIN')
+        restore = self.path / 'user rollback'
+        result = subprocess.run(['python3', script, 'rollback', '/dev/mtd7', stage, restore],
+                                env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        restored = restore / 'stage'
+        self.assertEqual((restore / 'SPIA.BIN').read_bytes(), installed)
+        self.assertEqual((restored / 'SPIOLD.BIN').read_bytes(), installed)
+        self.assertEqual((restored / 'SPINEW.BIN').read_bytes(), self.original)
+        for name in ['SPIWR.BIN', 'SPIHAND.BIN', 'SPICRC.BIN']:
+            self.assertEqual((restored / name).read_bytes(), (stage / name).read_bytes())
+        handoff = (restored / 'RAM-HANDOFF.txt').read_text()
+        self.assertIn(prep.digest(self.original), handoff)
+        self.assertIn(prep.digest(installed), handoff)
+        subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'],
+                       cwd=restored, check=True, stdout=subprocess.DEVNULL)
+
+    def test_board_local_rejects_missing_hashes_bad_captures_and_reused_directory(self):
+        env = self.local_bundle()
+        script = self.bundle / 'bpi-m4-spi-local'
+        def run(mode, *args):
+            return subprocess.run(['python3', script, mode, '/dev/mtd7', *map(str, args)],
+                                  env=env, capture_output=True, text=True)
+        sums = self.bundle / 'SHA256SUMS'
+        valid = sums.read_text()
+        sums.write_text('\n'.join(line for line in valid.splitlines()
+                                  if not line.endswith('  spi-mtd-aarch64')) + '\n')
+        result = run('prepare', 2, 'user-m4', self.path / 'missing')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.path / 'missing').exists())
+        sums.write_text(valid)
+        existing = self.path / 'existing'
+        existing.mkdir()
+        result = run('prepare', 2, 'user-m4', existing)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('new WORK_DIR', result.stderr)
+        env['SPI_FIXTURE_MISMATCH'] = '1'
+        result = run('prepare', 2, 'user-m4', self.path / 'bad-capture')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.path / 'bad-capture' / 'stage').exists())
+        del env['SPI_FIXTURE_MISMATCH']
+        work = self.path / 'install'
+        result = run('prepare', 2, 'user-m4', work)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        stage = work / 'stage'
+        (stage / 'SPIOLD.BIN').write_bytes(b'x' * prep.CAPACITY)
+        result = run('rollback', stage, self.path / 'bad-restore')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.path / 'bad-restore').exists())
