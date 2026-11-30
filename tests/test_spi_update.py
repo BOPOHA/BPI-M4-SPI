@@ -269,10 +269,10 @@ else:
         fw = bundle / 'usr/lib/bpi-m4/spi/2GB'
         fw.mkdir(parents=True)
         (bundle / 'usr/libexec').mkdir()
-        (bundle / 'usr/sbin').mkdir()
+        (bundle / 'usr/bin').mkdir()
         import shutil
         shutil.copy2(self.tool, bundle / 'usr/libexec/bpi-m4-spi-image')
-        shutil.copy2(ROOT / 'scripts/bpi-m4-spi', bundle / 'usr/sbin/bpi-m4-spi')
+        shutil.copy2(ROOT / 'scripts/bpi-m4-spi', bundle / 'usr/bin/bpi-m4-spi')
         shutil.copy2(ROOT / 'scripts/bpi-m4-spi', bundle / 'bpi-m4-spi')
         (fw / 'boot.bin').write_bytes(region(3000))
         (fw / 'header-key.bin').write_bytes(bytes(16))

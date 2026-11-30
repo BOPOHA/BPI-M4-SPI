@@ -12,12 +12,12 @@ verify_inputs() {
     local here root
     here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
     root=$here
-    [[ $here != */usr/sbin ]] || root=${here%/usr/sbin}
+    [[ $here != */usr/bin ]] || root=${here%/usr/bin}
     if [[ -n $root && -x $root/usr/libexec/bpi-m4-spi-image ]]; then
         bundle_root=$root
         image_tool=$root/usr/libexec/bpi-m4-spi-image
         firmware=$root/usr/lib/bpi-m4/spi
-        cmp -s -- "${BASH_SOURCE[0]}" "$root/usr/sbin/bpi-m4-spi" || die 'Script differs from the extracted RPM.'
+        cmp -s -- "${BASH_SOURCE[0]}" "$root/usr/bin/bpi-m4-spi" || die 'Script differs from the extracted RPM.'
         (cd "$root"; sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS usr/share/bpi-m4-spi-tools/SHA256SUMS) || die 'Extracted RPM verification failed.'
     else
         rpm -V bpi-m4-spi bpi-m4-spi-tools || die 'Installed RPM verification failed.'

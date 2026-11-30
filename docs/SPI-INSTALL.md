@@ -48,13 +48,13 @@ sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS \
   usr/share/bpi-m4-spi-tools/SHA256SUMS
 revision=$(awk -F= '$1 == "revision" {print $2}' usr/share/bpi-m4-spi-tools/build-info)
 curl -fL "https://raw.githubusercontent.com/BOPOHA/BPI-M4-SPI/${revision}/scripts/bpi-m4-spi" -o bpi-m4-spi
-cmp bpi-m4-spi usr/sbin/bpi-m4-spi
+cmp bpi-m4-spi usr/bin/bpi-m4-spi
 ```
 
 Stop after any failed download/check. Use `1GB` for a confirmed 1 GiB board.
 The script finds the extracted helper/firmware beside it, verifies standard
 checksums and does not call RPM/DNF. The extracted command also works directly
-as `bash usr/sbin/bpi-m4-spi ...`; downloading its matching entry point is optional.
+as `bash usr/bin/bpi-m4-spi ...`; downloading its matching entry point is optional.
 
 Inspect all `/sys/class/mtd/mtdN/{name,type,size,erasesize,dev}` values, the
 resolved sysfs/driver mapping, and the UART chip ID. Select the **complete boot
@@ -146,7 +146,7 @@ the tools RPM, verify it matches the installed copy, then run preparation:
 ```sh
 revision=$(awk -F= '$1 == "revision" {print $2}' /usr/share/bpi-m4-spi-tools/build-info)
 curl -fL "https://raw.githubusercontent.com/BOPOHA/BPI-M4-SPI/${revision}/scripts/bpi-m4-spi" -o bpi-m4-spi
-cmp bpi-m4-spi /usr/sbin/bpi-m4-spi
+cmp bpi-m4-spi /usr/bin/bpi-m4-spi
 bash ./bpi-m4-spi prepare 2 /var/lib/bpi-m4-spi/user-update
 cat /var/lib/bpi-m4-spi/user-update/discovery.txt
 cat /var/lib/bpi-m4-spi/user-update/stage/SPAN

@@ -7,7 +7,7 @@ Name: bpi-m4-spi-tools
 Version: 1.0
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 2.git%{source_revision}%{?dist}
+Release: 3.git%{source_revision}%{?dist}
 Summary: Private NOR image preparation and explicit BPI-M4 MTD updates
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI
@@ -53,7 +53,7 @@ printf 'repository=BOPOHA/BPI-M4-SPI\nrevision=%%s\ncopr=vorona/bpi-m4\nversion=
 
 %install
 install -Dpm0755 bpi-m4-spi-image "%{buildroot}%{_libexecdir}/bpi-m4-spi-image"
-install -Dpm0755 scripts/bpi-m4-spi "%{buildroot}%{_sbindir}/bpi-m4-spi"
+install -Dpm0755 scripts/bpi-m4-spi "%{buildroot}%{_bindir}/bpi-m4-spi"
 install -Dpm0644 tools-build-info "%{buildroot}%{_datadir}/bpi-m4-spi-tools/build-info"
 install -dm0755 "%{buildroot}%{_localstatedir}/lib/bpi-m4-spi"
 
@@ -69,7 +69,7 @@ readelf -h "$tool" | grep -Eq 'Machine:.*AArch64'
 "$tool" --version
 go vet ./cmd/bpi-m4-spi-image
 SPI_IMAGE_TOOL="$tool" make test-tools
-(cd "%{buildroot}"; sha256sum ./usr/libexec/bpi-m4-spi-image ./usr/sbin/bpi-m4-spi \
+(cd "%{buildroot}"; sha256sum ./usr/libexec/bpi-m4-spi-image ./usr/bin/bpi-m4-spi \
     ./usr/share/bpi-m4-spi-tools/build-info >usr/share/bpi-m4-spi-tools/SHA256SUMS)
 printf 'PASS: static Go binary; vet; 13 image/update regressions; no firmware build required.\n'
 
@@ -77,7 +77,7 @@ printf 'PASS: static Go binary; vet; 13 image/update regressions; no firmware bu
 %license licenses/GPL-2.0.txt Go-LICENSE Go-PATENTS
 %doc README.md docs/SPI-INSTALL.md docs/PROVENANCE.md
 %{_libexecdir}/bpi-m4-spi-image
-%{_sbindir}/bpi-m4-spi
+%{_bindir}/bpi-m4-spi
 %{_datadir}/bpi-m4-spi-tools
 %dir %{_localstatedir}/lib/bpi-m4-spi
 
