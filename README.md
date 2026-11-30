@@ -76,7 +76,7 @@ entry/mailbox/configuration, DDR/FSBL preservation and vendor binder, plus
 12 SHA, 8 AES and 3 RSA references. Python/OpenSSL used for builds are not
 runtime dependencies of the separately packaged static Go updater.
 
-[Native firmware build 11408014](https://copr.fedorainfracloud.org/coprs/build/11408014)
+[Native firmware build 11408089](https://copr.fedorainfracloud.org/coprs/build/11408089)
 passed both RAM variants and all required checks. Installed-package read-only
 preparation passed two complete matching NOR reads and created a validated
 private target. SD root and RW eMMC mount were preserved. The repository
