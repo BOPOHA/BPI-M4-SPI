@@ -1,5 +1,7 @@
 %global debug_package %{nil}
 %global _build_id_links none
+# Older Ubuntu/Armbian libarchive can unpack gzip RPM payloads.
+%global _binary_payload w9.gzdio
 %global _buildshell /bin/bash
 %global uboot_commit ee1b3477e3af6af1ae9b8f98bc84d2cc6f32a3a6
 %global bsp_commit 25f5b88ec4ba34029f964693dc34028b26e6c67c
@@ -12,9 +14,9 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 2.git%{source_revision}%{?dist}
+Release: 3.git%{source_revision}%{?dist}
 Summary: Original Banana Pi M4 SPI boot firmware and explicit MTD updater
-License: GPL-2.0-only AND GPL-2.0-or-later AND LicenseRef-Realtek-Firmware
+License: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-or-later AND Apache-2.0 AND LicenseRef-Realtek-Firmware
 URL: https://github.com/%{build_repo}
 Source0: https://codeload.github.com/u-boot/u-boot/tar.gz/%{uboot_commit}#/u-boot-%{uboot_commit}.tar.gz
 Source1: https://codeload.github.com/BPI-SINOVOIP/BPI-M4-bsp/tar.gz/%{bsp_commit}#/bpi-m4-bsp-%{bsp_commit}.tar.gz
@@ -30,6 +32,8 @@ BuildRequires: flex
 BuildRequires: python3
 BuildRequires: python3-setuptools
 BuildRequires: openssl-devel
+BuildRequires: openssl-static
+BuildRequires: glibc-static
 BuildRequires: openssl
 BuildRequires: perl
 BuildRequires: perl(Math::BigInt)
@@ -86,10 +90,18 @@ export LC_ALL=C
 base=$PWD
 gcc --version
 openssl version
-for name in spi-tools spi-layout update-image; do
+for name in spi-tools spi-layout; do
     gcc %{build_cflags} -std=gnu11 -Wall -Wextra -Werror "bpi-m4-spi/src/spi/$name.c" \
         %{build_ldflags} -lcrypto -o "$name"
 done
+# Self-contained helper for first installation on older aarch64 Linux images.
+# Keep a non-LTO object so users can relink with replacement libc/OpenSSL.
+gcc %{build_cflags} -fno-lto -std=gnu11 -Wall -Wextra -Werror \
+    -c bpi-m4-spi/src/spi/update-image.c -o update-image.o
+gcc -static -no-pie update-image.o %{build_ldflags} -lcrypto -ldl -pthread -o update-image
+mkdir library-licenses
+cp /usr/share/licenses/openssl-libs/LICENSE.txt library-licenses/OpenSSL-LICENSE.txt
+cp /usr/share/licenses/glibc/{LICENSES,COPYINGv2,COPYINGv3,COPYING.LESSERv2} library-licenses/
 # Rebuild the portable BSP references. Never execute its x86 SDK binaries.
 gcc -O2 -std=gnu11 vendor/tools/hw_setting_maker/generate_config.c -o generate-config
 gcc -O2 -std=gnu89 -Wno-implicit-int -Wno-implicit-function-declaration -include string.h \
@@ -150,6 +162,10 @@ for ram in 1 2; do
     install -pm0644 firmware/${ram}GB/{boot.bin,header-key.bin,uboot.config,build-info,layout.json} "$dest/"
 done
 install -pm0644 firmware/{SPICRC.BIN,handoff-template.bin} "%{buildroot}%{_prefix}/lib/bpi-m4/spi/"
+install -Dpm0644 update-image.o "%{buildroot}%{_prefix}/lib/bpi-m4/spi/relink/update-image.o"
+printf 'Relink on aarch64 with replacement native libc/OpenSSL static libraries:\ngcc -static -no-pie update-image.o -lcrypto -ldl -pthread -o bpi-m4-spi-image\nThe helper source and build recipe are in the source RPM. Fedora library source RPMs match the package versions below.\n' >relink.txt
+rpm -q glibc glibc-static openssl-libs openssl-static >>relink.txt
+install -pm0644 relink.txt "%{buildroot}%{_prefix}/lib/bpi-m4/spi/relink/README.txt"
 install -Dpm0755 update-image "%{buildroot}%{_libexecdir}/bpi-m4-spi-image"
 install -Dpm0755 bpi-m4-spi/scripts/bpi-m4-spi "%{buildroot}%{_sbindir}/bpi-m4-spi"
 install -dm0755 "%{buildroot}%{_localstatedir}/lib/bpi-m4-spi"
@@ -157,6 +173,12 @@ install -dm0755 "%{buildroot}%{_localstatedir}/lib/bpi-m4-spi"
 %check
 set -euo pipefail
 export LC_ALL=C PYTHONDONTWRITEBYTECODE=1
+# No interpreter/shared library dependency; default AES/SHA provider is built in.
+! readelf -l update-image | grep -q INTERP
+! readelf -d update-image | grep -q NEEDED
+readelf -n update-image >helper-abi.log
+cat helper-abi.log
+export SPI_IMAGE_TOOL="%{buildroot}%{_libexecdir}/bpi-m4-spi-image" OPENSSL_MODULES=/nonexistent
 (cd bpi-m4-spi; make test)
 test "$(stat -c %%s firmware/SPICRC.BIN)" = 88
 test "$(stat -c %%s firmware/handoff-template.bin)" = 76
@@ -193,6 +215,11 @@ b4be8dc31693663542610c7dbd289a0626bea3f433075246181671dfb6a8e98a  firmware/1GB/h
 dbb44b38c5c5ec1db4c80b10dbd9f294389c67e132bd70a18c5df5bed9181d4c  firmware/1GB/Bind/hwsetting.bin
 3318d415ec07d54c7e27a9f2d578ac83b2d5492e5c5705b8df42508a5b11a8fd  firmware/2GB/Bind/hwsetting.bin
 SHA
+# Verify the exact installed helper/script as well as both firmware variants.
+(cd "%{buildroot}"; sha256sum ./usr/libexec/bpi-m4-spi-image ./usr/sbin/bpi-m4-spi \
+    ./usr/lib/bpi-m4/spi/{SPICRC.BIN,handoff-template.bin} \
+    ./usr/lib/bpi-m4/spi/{1,2}GB/{boot.bin,header-key.bin,uboot.config,build-info,layout.json} \
+    >usr/lib/bpi-m4/spi/SHA256SUMS)
 base=$PWD
 mkdir format-checks
 cd format-checks
@@ -252,7 +279,7 @@ done
 printf 'PASS: both RAM variants; ELF/mailbox/boot contract; DDR/FSBL; 12 SHA, 8 AES, 3 RSA references.\n'
 
 %files
-%license bpi-m4-spi/LICENSE.md bpi-m4-spi/licenses/GPL-2.0.txt Licenses/README
+%license library-licenses/* bpi-m4-spi/LICENSE.md bpi-m4-spi/licenses/GPL-2.0.txt Licenses/README
 %doc bpi-m4-spi/README.md bpi-m4-spi/docs/SPI-INSTALL.md bpi-m4-spi/docs/PROVENANCE.md
 %{_prefix}/lib/bpi-m4/spi
 %{_libexecdir}/bpi-m4-spi-image

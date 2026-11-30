@@ -2,7 +2,9 @@
 
 SPI boot firmware for the original Banana Pi BPI-M4 (Realtek RTD1395).
 One RPM contains both **1 GiB and 2 GiB** variants and a board command for
-private NOR preparation and explicit manual updates. Installation only places
+private NOR preparation and explicit manual updates. First installation on
+Ubuntu/Armbian uses a directly downloaded/unpacked RPM and its static aarch64
+helper; Fedora updates can use DNF. Installation only places
 files on disk. See [installation, rollback and qualification](docs/SPI-INSTALL.md).
 
 ## Build with COPR
@@ -48,7 +50,7 @@ tests and upstream U-Boot builds; it is not required by the installed updater.
 COPR runs these tests and the SPEC's ELF, mailbox, DDR/FSBL and packaging checks
 for both firmware variants.
 
-Local refactor regressions: **15 passed**. Source RPM preparation passed;
+Local refactor regressions: **17 passed**. Source RPM preparation passed;
 local synthetic packing checks match the vendor header/full-region reference
 for both RAM variants. Native firmware and full reference checks run in
 [COPR builds](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/);

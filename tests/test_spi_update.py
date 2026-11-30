@@ -29,11 +29,13 @@ class SpiUpdateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.build = tempfile.TemporaryDirectory()
-        cls.tool = Path(cls.build.name) / 'image-tool'
+        cls.tool = Path(os.getenv('SPI_IMAGE_TOOL', str(Path(cls.build.name) / 'image-tool')))
+        if os.getenv('SPI_IMAGE_TOOL'):
+            return
         subprocess.run(['gcc', '-O2', '-std=gnu11', '-Wall', '-Wextra', '-Werror'] +
-                       shlex.split(os.getenv('CPPFLAGS', '')) +
+                       shlex.split(os.getenv('CFLAGS', '')) + shlex.split(os.getenv('CPPFLAGS', '')) +
                        [str(ROOT / 'src/spi/update-image.c')] +
-                       shlex.split(os.getenv('LDFLAGS', '-lcrypto')) +
+                       shlex.split(os.getenv('LDFLAGS', '')) + shlex.split(os.getenv('LDLIBS', '-lcrypto')) +
                        ['-o', str(cls.tool)], check=True)
 
     @classmethod
@@ -251,7 +253,7 @@ else:
         (recovery / 'SPICRC.BIN').write_bytes(bytes(88))
         script = (ROOT / 'scripts/bpi-m4-spi').read_text().rsplit('main "$@"', 1)[0]
         runner = self.path / 'instructions'
-        runner.write_text(script+'\nrecovery_instructions "$1"\n')
+        runner.write_text(script+'\nimage_tool='+shlex.quote(str(self.tool))+'\nrecovery_instructions "$1"\n')
         result = subprocess.run(['bash', str(runner), str(self.path)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = (recovery / 'UART-RAM.txt').read_text()
@@ -263,6 +265,59 @@ else:
         self.assertIn('No vendor writer', (recovery / 'RAM-HANDOFF.txt').read_text())
         subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=recovery,
                        stdout=subprocess.DEVNULL, check=True)
+
+    def extracted_bundle(self):
+        bundle = self.path / 'bundle'
+        fw = bundle / 'usr/lib/bpi-m4/spi/2GB'
+        fw.mkdir(parents=True)
+        (bundle / 'usr/libexec').mkdir()
+        (bundle / 'usr/sbin').mkdir()
+        import shutil
+        shutil.copy2(self.tool, bundle / 'usr/libexec/bpi-m4-spi-image')
+        shutil.copy2(ROOT / 'scripts/bpi-m4-spi', bundle / 'usr/sbin/bpi-m4-spi')
+        shutil.copy2(ROOT / 'scripts/bpi-m4-spi', bundle / 'bpi-m4-spi')
+        (fw / 'boot.bin').write_bytes(region(3000))
+        (fw / 'header-key.bin').write_bytes(bytes(16))
+        (fw / 'build-info').write_text('repository=BOPOHA/BPI-M4-SPI\nrevision=fixture\nram_gib=2\n')
+        (fw.parent / 'SPICRC.BIN').write_bytes(bytes(88))
+        template = bytearray(76)
+        struct.pack_into('<II', template, 12, 0xd2800002, 0xf2a00002)
+        (fw.parent / 'handoff-template.bin').write_bytes(template)
+        names = sorted(str(p.relative_to(bundle)) for p in (bundle / 'usr').rglob('*') if p.is_file())
+        sums = subprocess.check_output(['sha256sum']+names, cwd=bundle)
+        (fw.parent / 'SHA256SUMS').write_bytes(sums)
+        return bundle
+
+    def test_first_install_from_unpacked_rpm_and_uart_captures(self):
+        bundle = self.extracted_bundle()
+        work = self.path / 'first-install'
+        env = dict(os.environ)
+        env.pop('SPI_IMAGE_TOOL', None)
+        command = ['bash', str(bundle / 'bpi-m4-spi'), 'prepare-files', '2',
+                   str(self.path / 'a'), str(self.path / 'b'), '4096', str(work)]
+        result = subprocess.run(command, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((work / 'stage/ORIGINAL.BIN').read_bytes(), self.original)
+        self.assertEqual((work / 'stage/TARGET.BIN').stat().st_size, CAPACITY)
+        self.assertIn('no erase/write', result.stdout)
+        self.assertTrue((work / 'recovery/UART-RAM.txt').exists())
+        subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=work / 'stage',
+                       stdout=subprocess.DEVNULL, check=True)
+        # Corrupted firmware and a mismatching downloaded script fail before staging.
+        for file in [bundle / 'usr/lib/bpi-m4/spi/2GB/boot.bin', bundle / 'bpi-m4-spi']:
+            saved = file.read_bytes()
+            file.write_bytes(saved+b'\n# changed\n')
+            bad = self.path / 'rejected'
+            result = subprocess.run(command[:-1]+[str(bad)], env=env, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(bad.exists())
+            file.write_bytes(saved)
+
+    def test_native_crc_without_new_coreutils_algorithm(self):
+        import zlib
+        result = self.run_tool('crc', self.path / 'a')
+        self.assertEqual(result.stdout.strip(), f'{zlib.crc32(self.original):08x}')
+        self.run_tool('crc', '/dev/null', ok=False)
 
     def test_standard_stage_checksum_rejects_changed_target(self):
         self.prepare()

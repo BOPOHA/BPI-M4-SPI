@@ -8,6 +8,21 @@ capacity=16777216
 image_tool=/usr/libexec/bpi-m4-spi-image
 firmware=/usr/lib/bpi-m4/spi
 die() { echo "bpi-m4-spi: $*" >&2; exit 1; }
+verify_inputs() {
+    local here root
+    here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+    root=$here
+    [[ $here != */usr/sbin ]] || root=${here%/usr/sbin}
+    if [[ -n $root && -x $root/usr/libexec/bpi-m4-spi-image ]]; then
+        bundle_root=$root
+        image_tool=$root/usr/libexec/bpi-m4-spi-image
+        firmware=$root/usr/lib/bpi-m4/spi
+        cmp -s -- "${BASH_SOURCE[0]}" "$root/usr/sbin/bpi-m4-spi" || die 'Script differs from the extracted RPM.'
+        (cd "$root"; sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS) || die 'Extracted RPM verification failed.'
+    else
+        rpm -V bpi-m4-spi || die 'Installed RPM verification failed.'
+    fi
+}
 verify_stage() {
     [[ -d $1 && ! -L $1 ]] || die 'Stage must be a real directory.'
     local name
@@ -22,17 +37,25 @@ verify_stage() {
 }
 find_device() {
     local sys path major minor
-    local -a matches=()
-    for sys in /sys/class/mtd/mtd[0-9]*; do
-        [[ ${sys##*/} =~ ^mtd[0-9]+$ && -r $sys/name ]] || continue
-        [[ $(cat "$sys/name") == bpi-m4-boot-nor ]] || continue
-        matches+=("$sys")
-    done
-    [[ ${#matches[@]} == 1 ]] || die 'Expected one complete bpi-m4-boot-nor device.'
-    sys=${matches[0]}
+    if [[ -n ${requested_device:-} ]]; then
+        [[ $requested_device =~ ^/dev/mtd[0-9]+$ ]] || die 'Select /dev/mtdN, a whole-chip MTD character device.'
+        sys=/sys/class/mtd/${requested_device##*/}
+        [[ -r $sys/name ]] || die 'Selected MTD has no sysfs mapping.'
+    else
+        local -a matches=()
+        for sys in /sys/class/mtd/mtd[0-9]*; do
+            [[ ${sys##*/} =~ ^mtd[0-9]+$ && -r $sys/name ]] || continue
+            [[ $(cat "$sys/name") == bpi-m4-boot-nor ]] || continue
+            matches+=("$sys")
+        done
+        [[ ${#matches[@]} == 1 ]] || die 'Inspect the boot NOR and supply its whole-chip /dev/mtdN explicitly, or use prepare-files/UART.'
+        sys=${matches[0]}
+    fi
     path=$(readlink -f "$sys")
-    [[ $path == */9801a800.flash-controller/mtd/mtd* ]] || die 'Wrong NOR controller.'
-    [[ $(cat "${path%/mtd/*}/jedec_id") == ef4018 ]] || die 'Unexpected JEDEC ID.'
+    if [[ -z ${requested_device:-} ]]; then
+        [[ $path == */9801a800.flash-controller/mtd/mtd* ]] || die 'Wrong NOR controller.'
+        [[ $(cat "${path%/mtd/*}/jedec_id") == ef4018 ]] || die 'Unexpected JEDEC ID.'
+    fi
     [[ $(cat "$sys/type") == nor && $(cat "$sys/size") == "$capacity" ]] || die 'Wrong NOR type/capacity.'
     erase=$(cat "$sys/erasesize")
     [[ $erase =~ ^[0-9]+$ ]] && (( erase >= 4096 && erase <= 65536 && !(erase & (erase - 1)) )) || die 'Unsupported erase geometry.'
@@ -42,7 +65,7 @@ find_device() {
     [[ $((16#$major)):$((16#$minor)) == $(cat "$sys/dev") ]] || die 'Device/sysfs numbers differ.'
     exec 9<"$device"
     flock -n 9 || die 'Another process holds the NOR lock.'
-    printf 'NOR: %s, JEDEC ef4018, %s bytes, erase %s bytes\n' "$device" "$capacity" "$erase"
+    printf 'NOR: %s (%s), %s bytes, erase %s bytes\nSysfs: %s\n' "$device" "$(cat "$sys/name")" "$capacity" "$erase" "$path"
 }
 read_chip() {
     mtd_debug read "$device" 0 "$capacity" "$1" || return $?
@@ -92,8 +115,8 @@ program_image() {
 recovery_instructions() {
     local work=$1 start count old_crc target_crc name address bytes
     read -r start count < "$work/stage/SPAN"
-    read -r old_crc _ < <(cksum -a crc32b "$work/stage/ORIGINAL.BIN")
-    read -r target_crc _ < <(cksum -a crc32b "$work/stage/TARGET.BIN")
+    old_crc=$("$image_tool" crc "$work/stage/ORIGINAL.BIN")
+    target_crc=$("$image_tool" crc "$work/stage/TARGET.BIN")
     {
         echo 'Run ONE command at a time. Stop after any failed check; keep power on.'
         echo 'Require rtkspi ID 00ef4018, 16 MiB, the measured erase size, ACPU bit 0x10 clear and RPC zero.'
@@ -101,7 +124,7 @@ recovery_instructions() {
         printf 'rtkspi read 0x0 0x28000000 0x1000000\ncmp.b 0x24000000 0x28000000 0x1000000\n'
         echo 'Require all 16777216 bytes equal to ORIGINAL.BIN.'
         printf 'mw.l 0x22010000 0\nmw.l 0x22010004 0x26000000\nmw.l 0x22010008 0x1000000\ngo 0x22000000\nmd.l 0x22010000 3\n'
-        printf 'Require target RAM CRC32 %08x, source 26000000, size 01000000.\n' "$target_crc"
+        printf 'Require target RAM CRC32 %08x, source 26000000, size 01000000.\n' "$((16#$target_crc))"
         printf 'cmp.b 0x26000000 0x28000000 0x1000000\n'
         echo 'If target matches already, STOP: no programming.'
         if (( count == 0 )); then
@@ -113,12 +136,12 @@ recovery_instructions() {
             printf 'rtkspi write 0x%x 0x%x 0x%x\n' "$start" "$((0x26000000 + start))" "$count"
             printf 'rtkspi read 0x0 0x2a000000 0x1000000\ncmp.b 0x26000000 0x2a000000 0x1000000\n'
             printf 'mw.l 0x22010000 0\nmw.l 0x22010004 0x2a000000\nmw.l 0x22010008 0x1000000\ngo 0x22000000\nmd.l 0x22010000 3\n'
-            printf 'Require ALL bytes equal and readback CRC32 %08x before power-off.\n' "$target_crc"
+            printf 'Require ALL bytes equal and readback CRC32 %08x before power-off.\n' "$((16#$target_crc))"
             echo 'ON FAILURE: keep power on. Erase and blank-check the SAME span above, then:'
             printf 'rtkspi write 0x%x 0x%x 0x%x\n' "$start" "$((0x24000000 + start))" "$count"
             printf 'rtkspi read 0x0 0x2a000000 0x1000000\ncmp.b 0x24000000 0x2a000000 0x1000000\n'
             printf 'mw.l 0x22010000 0\nmw.l 0x22010004 0x2a000000\nmw.l 0x22010008 0x1000000\ngo 0x22000000\nmd.l 0x22010000 3\n'
-            printf 'Require ALL bytes equal and restored CRC32 %08x before power-off.\n' "$old_crc"
+            printf 'Require ALL bytes equal and restored CRC32 %08x before power-off.\n' "$((16#$old_crc))"
         fi
     } > "$work/recovery/UART-RAM.txt"
     {
@@ -148,22 +171,29 @@ recovery_instructions() {
     (cd "$work/recovery"; sha256sum *.BIN *.txt > SHA256SUMS)
 }
 main() {
-    [[ $EUID == 0 ]] || die 'The user must run this manually from the board administrator terminal.'
-    [[ $# -ge 1 ]] || die 'Usage: bpi-m4-spi prepare 1|2 NEW_DIR | apply STAGE_DIR | rollback ORIGINAL_STAGE NEW_DIR'
-    rpm -V bpi-m4-spi || die 'Installed RPM verification failed.'
-    command -v mtd_debug >/dev/null && command -v flashcp >/dev/null || die 'Install native mtd-utils.'
-    local flash_help
-    flash_help=$(flashcp --help)
-    grep -Fq -- '--partition' <<< "$flash_help" || die 'flashcp must support -p (differing blocks).'
-    local mode=$1 work original
+    [[ $# -ge 1 ]] || die 'Usage: prepare 1|2 NEW_DIR [MTD] | apply STAGE [MTD] | rollback OLD_STAGE NEW_DIR [MTD] | prepare-files 1|2 FIRST SECOND ERASE NEW_DIR'
+    local mode=$1 work original first second
+    local bundle_root= requested_device= device='none (files)'
     shift
+    verify_inputs
     case $mode in
-        prepare) [[ $# == 2 && ($1 == 1 || $1 == 2) ]] || die 'Usage: prepare 1|2 NEW_DIR'; ram=$1; work=$2;;
-        rollback) [[ $# == 2 ]] || die 'Usage: rollback ORIGINAL_STAGE NEW_DIR'; original=$(realpath "$1"); verify_stage "$original"; work=$2;;
-        apply) [[ $# == 1 ]] || die 'Usage: apply STAGE_DIR'; work=$(realpath "$1"); verify_stage "$work";;
-        *) die 'Choose prepare, apply or rollback.';;
+        prepare) [[ ($# == 2 || $# == 3) && ($1 == 1 || $1 == 2) ]] || die 'Usage: prepare 1|2 NEW_DIR [MTD]'; ram=$1; work=$2; requested_device=${3:-};;
+        rollback) [[ $# == 2 || $# == 3 ]] || die 'Usage: rollback OLD_STAGE NEW_DIR [MTD]'; original=$(realpath "$1"); verify_stage "$original"; work=$2; requested_device=${3:-};;
+        apply) [[ $# == 1 || $# == 2 ]] || die 'Usage: apply STAGE [MTD]'; work=$(realpath "$1"); verify_stage "$work"; requested_device=${2:-};;
+        prepare-files) [[ $# == 5 && ($1 == 1 || $1 == 2) ]] || die 'Usage: prepare-files 1|2 FIRST SECOND ERASE NEW_DIR'; ram=$1; first=$(realpath "$2"); second=$(realpath "$3"); erase=$4; work=$5;;
+        *) die 'Choose prepare, prepare-files, apply or rollback.';;
     esac
-    find_device
+    if [[ $mode != prepare-files ]]; then
+        [[ $EUID == 0 ]] || die 'The user must run MTD access manually from the board administrator terminal.'
+        command -v mtd_debug >/dev/null || die 'Install native mtd-utils.'
+        if [[ $mode == apply ]]; then
+            command -v flashcp >/dev/null || die 'Install native mtd-utils.'
+            local flash_help
+            flash_help=$(flashcp --help)
+            grep -Fq -- '--partition' <<< "$flash_help" || die 'flashcp must support -p (differing blocks); use a supported native version or UART.'
+        fi
+        find_device
+    fi
     if [[ $mode == apply ]]; then
         program_image "$work"
         return $?
@@ -171,15 +201,18 @@ main() {
     new_directory "$work"
     {
         uname -a
-        cat /proc/mtd
+        [[ $mode == prepare-files ]] || cat /proc/mtd
         printf 'device=%s\nerase_bytes=%s\nram_gib=%s\n' "$device" "$erase" "$ram"
-        rpm -q bpi-m4-spi
+        cat "$firmware/${ram}GB/build-info"
     } > "$work/discovery.txt"
-    read_chip "$work/capture-a.bin" && read_chip "$work/capture-b.bin" || die 'Complete capture failed.'
-    if [[ $mode == prepare ]]; then
-        "$image_tool" prepare "$work/capture-a.bin" "$work/capture-b.bin" "$firmware/${ram}GB/boot.bin" "$firmware/${ram}GB/header-key.bin" "$erase" "$work/stage" > "$work/stage/SPAN"
+    if [[ $mode != prepare-files ]]; then
+        first=$work/capture-a.bin; second=$work/capture-b.bin
+        read_chip "$first" && read_chip "$second" || die 'Complete capture failed.'
+    fi
+    if [[ $mode == rollback ]]; then
+        "$image_tool" restore "$first" "$second" "$original/ORIGINAL.BIN" "$firmware/${ram}GB/header-key.bin" "$erase" "$work/stage" > "$work/stage/SPAN"
     else
-        "$image_tool" restore "$work/capture-a.bin" "$work/capture-b.bin" "$original/ORIGINAL.BIN" "$firmware/${ram}GB/header-key.bin" "$erase" "$work/stage" > "$work/stage/SPAN"
+        "$image_tool" prepare "$first" "$second" "$firmware/${ram}GB/boot.bin" "$firmware/${ram}GB/header-key.bin" "$erase" "$work/stage" > "$work/stage/SPAN"
     fi
     local recovery_image=$work/stage/ORIGINAL.BIN recovery_status=0
     [[ $mode != rollback ]] || recovery_image=$original/ORIGINAL.BIN
@@ -190,12 +223,18 @@ main() {
     recovery_instructions "$work"
     printf '%s\n' "$ram" > "$work/stage/RAM"
     (cd "$work/stage"; sha256sum ORIGINAL.BIN TARGET.BIN SPAN RAM > SHA256SUMS)
-    (cd "$work"; sha256sum capture-a.bin capture-b.bin discovery.txt > SHA256SUMS)
+    (cd "$work"; sha256sum discovery.txt; [[ $mode == prepare-files ]] || sha256sum capture-a.bin capture-b.bin) > "$work/SHA256SUMS"
     sync -f "$work"
     cat "$work/stage/SPAN"
     sha256sum "$work/stage/ORIGINAL.BIN" "$work/stage/TARGET.BIN"
     printf 'Prepared: %s\nKeep this private directory and a copy on another device.\n' "$work"
-    printf 'After reviewing and qualifying writes, run manually: bpi-m4-spi apply %q\n' "$work/stage"
+    if [[ $mode != prepare-files ]]; then
+        printf 'After reviewing and qualifying writes, run manually: bash %q apply %q' "${BASH_SOURCE[0]}" "$work/stage"
+        [[ -z $requested_device ]] || printf ' %q' "$requested_device"
+        printf '\n'
+    else
+        echo 'Use the generated UART recovery instructions after verifying the actual chip and erase geometry.'
+    fi
     echo 'Preparation performed no erase/write or reboot.'
 }
 main "$@"

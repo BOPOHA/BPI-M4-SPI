@@ -153,8 +153,22 @@ static int recovery(char **argv)
     free(image.data); free(key.data); free(template.data);
     return 0;
 }
+static void crc_file(const char *path)
+{
+    struct blob b = load(path, CAPACITY);
+    uint32_t crc = UINT32_MAX;
+    for (size_t i = 0; i < b.size; i++) {
+        crc ^= b.data[i];
+        for (unsigned int bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ (0xedb88320U & (0U - (crc & 1U)));
+    }
+    printf("%08x\n", crc ^ UINT32_MAX);
+    free(b.data);
+}
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "crc")) { crc_file(argv[2]); return 0; }
+    require(OPENSSL_init_crypto(OPENSSL_INIT_NO_LOAD_CONFIG, NULL), "crypto initialization failed");
     if (argc == 6 && !strcmp(argv[1], "recovery")) return recovery(argv);
     int prepare = argc == 8 && !strcmp(argv[1], "prepare");
     int restore = argc == 8 && !strcmp(argv[1], "restore");

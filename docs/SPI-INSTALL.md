@@ -1,11 +1,87 @@
 # SPI installation and rollback
 
-Use the original BPI-M4 / RTD1395, a confirmed 1 GiB or 2 GiB RAM size and the
-qualified COPR kernel MTD driver. The RPM supplies both firmware variants.
-The user runs privileged commands manually in an existing board administrator
-terminal. Nothing requests privileges or automatically flashes/reboots.
+Use the original BPI-M4 / RTD1395 and a physically confirmed 1 GiB or 2 GiB
+RAM size. One COPR RPM supplies both variants, a static aarch64 image helper
+and one Bash command. First installation can run on Ubuntu/Armbian without
+installing the Fedora RPM or Fedora libraries. Updates on Fedora can use DNF.
+The user runs privileged/physical operations manually; no command requests
+privileges or automatically flashes/reboots during preparation.
 
-## Install the RPM and inspect
+## First installation on Ubuntu/Armbian
+
+Use an aarch64 Linux image and the distribution's native utilities. From an
+existing administrator terminal, the user installs prerequisites manually:
+
+```sh
+apt-get update
+apt-get install curl libarchive-tools mtd-utils
+uname -m
+uname -r
+cat /proc/mtd
+```
+
+This does not install or enable a NOR controller driver. A 5.9 kernel's usable
+boot NOR interface must be inspected; enabling MTD alone is insufficient.
+If there is no whole-chip MTD character device, use the SD/UART capture route
+below. The helper has no shared-library/interpreter dependency, ignores
+system OpenSSL configuration and uses built-in AES/SHA; first-install runtime
+on each older image still needs qualification. The RPM uses gzip payloads so
+older libarchive/rpm2cpio versions can extract it.
+
+Select a successful `fedora-45-aarch64` build from
+[COPR](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/) and its
+binary `bpi-m4-spi-...aarch64.rpm`, not the source RPM. Set `rpm_url` and
+`expected_sha256` to the exact artifact URL/hash from the reviewed build report:
+
+```sh
+curl -fL "$rpm_url" -o bpi-m4-spi.rpm
+printf '%s  bpi-m4-spi.rpm\n' "$expected_sha256" | sha256sum --check --strict
+mkdir -m 0700 user-spi
+cd user-spi
+bsdtar -xf ../bpi-m4-spi.rpm
+sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS
+revision=$(awk -F= '$1 == "revision" {print $2}' usr/lib/bpi-m4/spi/2GB/build-info)
+curl -fL "https://raw.githubusercontent.com/BOPOHA/BPI-M4-SPI/${revision}/scripts/bpi-m4-spi" -o bpi-m4-spi
+cmp bpi-m4-spi usr/sbin/bpi-m4-spi
+```
+
+Stop after any failed download/check. Use `1GB` for a confirmed 1 GiB board.
+The script finds the extracted helper/firmware beside it, verifies standard
+checksums and does not call RPM/DNF. The extracted command also works directly
+as `bash usr/sbin/bpi-m4-spi ...`; downloading its matching entry point is optional.
+
+Inspect all `/sys/class/mtd/mtdN/{name,type,size,erasesize,dev}` values, the
+resolved sysfs/driver mapping, and the UART chip ID. Select the **complete boot
+NOR**: Winbond `ef4018`/vendor `00ef4018`, 16,777,216 bytes. Never choose a
+partition, NAND, `/dev/mtdblock*` or `/dev/mmcblk*`. Preserve restricted device
+permissions. Older drivers need not expose the COPR-specific name/JEDEC sysfs
+attribute; supply the inspected character node explicitly:
+
+```sh
+bash ./bpi-m4-spi prepare 2 /var/tmp/user-spi-install /dev/mtdN
+```
+
+This saves two complete matching captures, validates DDR/FSBL and prepares
+private target/original images and exact UART instructions without NOR writes.
+Use a new persistent SD directory with at least 128 MiB free. Review its
+`discovery.txt`, `stage/SPAN`, checksums and recovery instructions, then retain
+a verified copy on another device. See the programming/rollback section below;
+for this extracted route, use `bash ./bpi-m4-spi apply STAGE /dev/mtdN` and
+`bash ./bpi-m4-spi rollback OLD_STAGE NEW_DIR /dev/mtdN`. Apply requires a
+native `flashcp` supporting `-p`; preparation does not. Use UART if the older
+OS's writer lacks that option or its kernel write path is unqualified.
+
+The [Banana Pi SPI ROM update discussion](https://forum.banana-pi.org/t/spi-rom-update-issue/12264)
+reports a 1 GiB board with a 2 GiB banner, the same 16 MiB Winbond chip, a
+vendor USB/XHCI reset failure, and an SD-based workaround. Its
+`spiloader-1GB.bin` is a vendor self-flashing executable loaded with `go`;
+**our RPM's `boot.bin` is a raw boot region and must never be executed that way**.
+This guide uses actual-chip backups and bounded manual programming instead.
+Confirm physical RAM independently of a possibly wrong old banner. A DDR
+mismatch is rejected; correcting incorrectly installed DDR firmware needs its
+own reviewed/qualified procedure and is not silently performed here.
+
+## Fedora RPM installation and inspection
 
 The user enables the COPR repository once and installs the package:
 
@@ -151,6 +227,47 @@ preserve the existing Linux eMMC behavior. SPI-side eMMC boot is not implemented
 
 ## UART recovery
 
+If the older Linux image has no boot NOR MTD, stop original U-Boot autoboot
+through 115200 8N1 UART and use its SD commands. Inspect `help rtkspi`,
+`rtkspi init`, capacity/erase geometry, inactive ACPU and RPC first. For the
+confirmed 16 MiB chip, run these individually with caches disabled. Require
+all 16,777,216 bytes equal and both reloaded filesizes `1000000`:
+
+```text
+base 0
+icache off
+dcache off
+rtkspi read 0x0 0x24000000 0x1000000
+rtkspi read 0x0 0x26000000 0x1000000
+cmp.b 0x24000000 0x26000000 0x1000000
+fatwrite sd 0:1 0x24000000 SPIA.BIN 0x1000000
+fatload sd 0:1 0x28000000 SPIA.BIN
+printenv filesize
+cmp.b 0x24000000 0x28000000 0x1000000
+fatwrite sd 0:1 0x26000000 SPIB.BIN 0x1000000
+fatload sd 0:1 0x2a000000 SPIB.BIN
+printenv filesize
+cmp.b 0x26000000 0x2a000000 0x1000000
+```
+
+Use the actual legacy FAT partition and unused bare 8.3 filenames; the vendor
+FAT writer mishandles leading slashes. Copy both verified captures privately
+to an aarch64 Linux system. From the extracted RPM directory prepare files
+without needing MTD access or administrator privileges:
+
+```sh
+bash ./bpi-m4-spi prepare-files 2 /path/to/SPIA.BIN /path/to/SPIB.BIN \
+  4096 /path/to/new-user-stage
+```
+
+Use the physically confirmed RAM and measured erase size. This performs the
+same bounded header/DDR/FSBL checks and generates `recovery/UART-RAM.txt`,
+`RAM-HANDOFF.txt`, available captured writer/handoff and the CRC helper. The
+CRC is computed natively, so older coreutils need no new CRC algorithm.
+Keep full captures/private stages and follow the UART loading/verification
+procedure below. There is no need to execute `usb start` or a self-flashing
+vendor image in this route.
+
 Earlier manual UART updates and cold boots succeeded on the 2 GiB development
 board; they qualify those historical artifacts, not this RPM or the Linux
 updater. The [pinned UART procedure and evidence](https://github.com/BOPOHA/BPI-M4-fc/blob/ab5375ceb78cdb83a8fc3d87257f866a81a5d35d/docs/SPI-UPDATE.md)
@@ -211,18 +328,19 @@ or ROM rescue route is required for that failure case.
 
 ## Qualification record
 
-Local refactor checks: 15 regressions passed, including real board callbacks,
+Local refactor checks: 17 regressions passed, including real board callbacks,
 image format/bounds, private recovery extraction, native `mtd-utils` delegation,
 no-op/stale-baseline checks, simulated write/readback faults and restoration.
 The SPEC parses and pinned source archives match their SHA256s. Both RAM
 variants' headers and complete regions match the rebuilt vendor binder in
 local synthetic packing checks. Published COPR RPMs must pass both native
-firmware builds, these regressions, ELF/mailbox/configuration checks, DDR/FSBL
+firmware builds, all 17 regressions, ELF/mailbox/configuration checks, DDR/FSBL
 records and 12 SHA, 8 AES and 3 RSA reference comparisons. Verify the selected
 [COPR build](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/)
 status and logs before installation.
 
-Remaining hardware work: read-only preparation with the installed RPM; Linux
+Remaining hardware work: first-install execution on Ubuntu/Armbian 5.9 and
+read-only preparation with the installed Fedora RPM; Linux
 erase/program correctness, timeouts/error reporting, full-chip target readback;
 manual original restoration/readback; new-loader and original-loader cold boots;
 new banner on UART; Server/Media, SD/eMMC and networking regressions. Fault-test
