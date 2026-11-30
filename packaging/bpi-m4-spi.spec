@@ -12,7 +12,7 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 1.git%{source_revision}%{?dist}
+Release: 2.git%{source_revision}%{?dist}
 Summary: Original Banana Pi M4 SPI boot firmware and explicit MTD updater
 License: GPL-2.0-only AND GPL-2.0-or-later AND LicenseRef-Realtek-Firmware
 URL: https://github.com/%{build_repo}
@@ -107,14 +107,14 @@ for ram in 1 2; do
     mkdir -p "$base/firmware/${ram}GB/Bind"
     cd "$base/firmware/${ram}GB"
     "$base/generate-config" "$base/vendor/image/hw_setting/rtd1395/bananapi/0001/RTD1395_hwsetting_BOOT_${ram}DDR4_8Gb_s2133.config" hwsetting.raw >hwsetting.log
-    "$base/spi-tools" pad hwsetting.raw padding digest
-    cat hwsetting.raw padding >padded
+    "$base/spi-tools" pad hwsetting.raw Bind/hwsetting_padding.bin digest
+    cat hwsetting.raw Bind/hwsetting_padding.bin >padded
     "$base/spi-tools" obfuscate "$base/vendor/image/aes_module_id.bin" \
         "$base/vendor/image/aes_sck_flash.bin" "$base/vendor/image/aes_vendor_id.bin" padded encrypted
     "$base/spi-tools" sign "$base/vendor/image/rsa_key_2048.pem" digest signature
     cat encrypted signature >Bind/hwsetting.bin
-    "$base/spi-tools" pad "$out/u-boot.bin" padding digest
-    cat "$out/u-boot.bin" padding digest >Bind/uboot.bin
+    "$base/spi-tools" pad "$out/u-boot.bin" Bind/uboot_padding.bin digest
+    cat "$out/u-boot.bin" Bind/uboot_padding.bin digest >Bind/uboot.bin
     cp "$base/vendor/bootimage/rtd1395/0001/bootmon-new.bin" Bind/arm_romcode.bin
     cp "$base/vendor/bootimage/rtd1395/0001/mips-bootmon-new.bin" Bind/mips_romcode.bin
     cp "$base/vendor/bootimage/rtd1395/0001/fsbl-loader-spi-00.00-bootcode-addr-0x00100000.bin.enc" Bind/fsbl.bin

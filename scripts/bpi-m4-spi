@@ -62,6 +62,7 @@ new_directory() {
 program_image() {
     local stage=$1 reads plan
     plan=$("$image_tool" check "$stage/ORIGINAL.BIN" "$stage/TARGET.BIN" "$firmware/${ram}GB/header-key.bin" "$erase") || return 1
+    sync -f "$stage"
     printf 'Changed erase span (offset bytes): %s\n' "$plan"
     free_space "$stage"
     reads=$(mktemp -d "$stage/.readback.XXXXXXXX")
@@ -190,6 +191,7 @@ main() {
     printf '%s\n' "$ram" > "$work/stage/RAM"
     (cd "$work/stage"; sha256sum ORIGINAL.BIN TARGET.BIN SPAN RAM > SHA256SUMS)
     (cd "$work"; sha256sum capture-a.bin capture-b.bin discovery.txt > SHA256SUMS)
+    sync -f "$work"
     cat "$work/stage/SPAN"
     sha256sum "$work/stage/ORIGINAL.BIN" "$work/stage/TARGET.BIN"
     printf 'Prepared: %s\nKeep this private directory and a copy on another device.\n' "$work"

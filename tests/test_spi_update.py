@@ -148,6 +148,11 @@ class SpiUpdateTests(unittest.TestCase):
         result = self.run_tool('recovery', self.path / 'a', self.path / 'key', self.path / 'template', other, ok=False)
         self.assertEqual(result.returncode, 4)
         self.assertEqual(list(other.iterdir()), [])
+        invalid = vendor.replace(b'U-Boot 2015.07', b'U-Boot 2015.0X')
+        (self.path / 'vendor').write_bytes(invalid + b'\xa5' * (CAPACITY - len(invalid)))
+        result = self.run_tool('recovery', self.path / 'vendor', self.path / 'key', self.path / 'template', other, ok=False)
+        self.assertEqual(result.returncode, 4)
+        self.assertEqual(list(other.iterdir()), [])
 
     def fake_loop(self, fault='', mismatch=False):
         self.prepare()

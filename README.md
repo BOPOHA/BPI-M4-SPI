@@ -48,7 +48,11 @@ tests and upstream U-Boot builds; it is not required by the installed updater.
 COPR runs these tests and the SPEC's ELF, mailbox, DDR/FSBL and packaging checks
 for both firmware variants.
 
-Local refactor regressions: **15 passed**. Native COPR build: pending.
+Local refactor regressions: **15 passed**. Source RPM preparation passed;
+local synthetic packing checks match the vendor header/full-region reference
+for both RAM variants. Native firmware and full reference checks run in
+[COPR builds](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/);
+use a successful build and inspect its logs before installation.
 Current Linux r14 read-only NOR qualification passed; this refactored RPM has
 not been flashed. Erase/write, failure recovery, installation/rollback cold
 boots and the new banner on UART remain pending. See the installation guide

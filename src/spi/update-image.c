@@ -135,7 +135,7 @@ static int recovery(char **argv)
             le32(template.data + 16) == 0xf2a00002, "unsupported recovery template");
     require(p.size[1] <= 0xc0000, "writer exceeds bounded handoff");
     const unsigned char *writer = image.data + p.ub;
-    if (!memmem(writer, p.size[1], "U-Boot 2015.07", 13) ||
+    if (!memmem(writer, p.size[1], "U-Boot 2015.07", sizeof("U-Boot 2015.07") - 1) ||
         !memmem(writer, p.size[1], "rtkspi", 6)) {
         fprintf(stderr, "No original vendor writer in this image; retain an existing UART recovery set.\n");
         return 4;

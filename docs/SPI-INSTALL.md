@@ -54,14 +54,24 @@ Linux erase/program and rollback remain unqualified.
 
 ## Prepare without writing NOR
 
-Use persistent SD storage with at least 128 MiB free and a new directory:
+The RPM must already be installed: it supplies the native helper and firmware.
+Use persistent SD storage with at least 128 MiB free and a new directory. The
+user can download the Bash entry point from the exact revision recorded by
+that RPM, verify it matches the installed copy, then run preparation:
 
 ```sh
-bpi-m4-spi prepare 2 /var/lib/bpi-m4-spi/user-update
+revision=$(awk -F= '$1 == "revision" {print $2}' /usr/lib/bpi-m4/spi/2GB/build-info)
+curl -fL "https://raw.githubusercontent.com/BOPOHA/BPI-M4-SPI/${revision}/scripts/bpi-m4-spi" -o bpi-m4-spi
+cmp bpi-m4-spi /usr/sbin/bpi-m4-spi
+bash ./bpi-m4-spi prepare 2 /var/lib/bpi-m4-spi/user-update
 cat /var/lib/bpi-m4-spi/user-update/discovery.txt
 cat /var/lib/bpi-m4-spi/user-update/stage/SPAN
 (cd /var/lib/bpi-m4-spi/user-update/stage; sha256sum --check --strict SHA256SUMS)
 ```
+
+Stop if download or comparison fails. Use `1GB` and `prepare 1` on a confirmed
+1 GiB board. Alternatively, run the installed command directly:
+`bpi-m4-spi prepare 2 /var/lib/bpi-m4-spi/user-update`.
 
 Preparation verifies the installed RPM, reads the entire chip twice and
 requires matching captures. The helper verifies the encrypted vendor header
@@ -204,8 +214,13 @@ or ROM rescue route is required for that failure case.
 Local refactor checks: 15 regressions passed, including real board callbacks,
 image format/bounds, private recovery extraction, native `mtd-utils` delegation,
 no-op/stale-baseline checks, simulated write/readback faults and restoration.
-The SPEC parses and pinned source archives match their SHA256s. COPR build and
-its full native reference/packaging checks are pending.
+The SPEC parses and pinned source archives match their SHA256s. Both RAM
+variants' headers and complete regions match the rebuilt vendor binder in
+local synthetic packing checks. Published COPR RPMs must pass both native
+firmware builds, these regressions, ELF/mailbox/configuration checks, DDR/FSBL
+records and 12 SHA, 8 AES and 3 RSA reference comparisons. Verify the selected
+[COPR build](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/)
+status and logs before installation.
 
 Remaining hardware work: read-only preparation with the installed RPM; Linux
 erase/program correctness, timeouts/error reporting, full-chip target readback;
