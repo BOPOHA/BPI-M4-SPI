@@ -18,9 +18,9 @@ verify_inputs() {
         image_tool=$root/usr/libexec/bpi-m4-spi-image
         firmware=$root/usr/lib/bpi-m4/spi
         cmp -s -- "${BASH_SOURCE[0]}" "$root/usr/sbin/bpi-m4-spi" || die 'Script differs from the extracted RPM.'
-        (cd "$root"; sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS) || die 'Extracted RPM verification failed.'
+        (cd "$root"; sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS usr/share/bpi-m4-spi-tools/SHA256SUMS) || die 'Extracted RPM verification failed.'
     else
-        rpm -V bpi-m4-spi || die 'Installed RPM verification failed.'
+        rpm -V bpi-m4-spi bpi-m4-spi-tools || die 'Installed RPM verification failed.'
     fi
 }
 verify_stage() {

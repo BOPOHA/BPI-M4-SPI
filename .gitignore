@@ -8,3 +8,5 @@ __pycache__/
 /config/local.yaml
 /config/local-*.yaml
 /.idea/
+
+/bin/

@@ -32,11 +32,9 @@ class SpiUpdateTests(unittest.TestCase):
         cls.tool = Path(os.getenv('SPI_IMAGE_TOOL', str(Path(cls.build.name) / 'image-tool')))
         if os.getenv('SPI_IMAGE_TOOL'):
             return
-        subprocess.run(['gcc', '-O2', '-std=gnu11', '-Wall', '-Wextra', '-Werror'] +
-                       shlex.split(os.getenv('CFLAGS', '')) + shlex.split(os.getenv('CPPFLAGS', '')) +
-                       [str(ROOT / 'src/spi/update-image.c')] +
-                       shlex.split(os.getenv('LDFLAGS', '')) + shlex.split(os.getenv('LDLIBS', '-lcrypto')) +
-                       ['-o', str(cls.tool)], check=True)
+        subprocess.run(['go', 'build', '-buildvcs=false', '-trimpath', '-ldflags=-s -w',
+                        '-o', str(cls.tool), './cmd/bpi-m4-spi-image'], cwd=ROOT,
+                       env=dict(os.environ, CGO_ENABLED='0', GOTOOLCHAIN='local'), check=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -283,9 +281,14 @@ else:
         template = bytearray(76)
         struct.pack_into('<II', template, 12, 0xd2800002, 0xf2a00002)
         (fw.parent / 'handoff-template.bin').write_bytes(template)
-        names = sorted(str(p.relative_to(bundle)) for p in (bundle / 'usr').rglob('*') if p.is_file())
-        sums = subprocess.check_output(['sha256sum']+names, cwd=bundle)
-        (fw.parent / 'SHA256SUMS').write_bytes(sums)
+        for directory, files in [(fw.parent, fw.parent),
+                                 (bundle / 'usr/share/bpi-m4-spi-tools', bundle / 'usr')]:
+            directory.mkdir(parents=True, exist_ok=True)
+            names = sorted(str(p.relative_to(bundle)) for p in files.rglob('*')
+                           if p.is_file() and p.name != 'SHA256SUMS' and
+                           (directory == fw.parent or '/lib/bpi-m4/spi/' not in str(p)))
+            sums = subprocess.check_output(['sha256sum']+names, cwd=bundle)
+            (directory / 'SHA256SUMS').write_bytes(sums)
         return bundle
 
     def test_first_install_from_unpacked_rpm_and_uart_captures(self):
@@ -304,7 +307,8 @@ else:
         subprocess.run(['sha256sum', '--check', '--strict', 'SHA256SUMS'], cwd=work / 'stage',
                        stdout=subprocess.DEVNULL, check=True)
         # Corrupted firmware and a mismatching downloaded script fail before staging.
-        for file in [bundle / 'usr/lib/bpi-m4/spi/2GB/boot.bin', bundle / 'bpi-m4-spi']:
+        for file in [bundle / 'usr/lib/bpi-m4/spi/2GB/boot.bin',
+                     bundle / 'usr/libexec/bpi-m4-spi-image', bundle / 'bpi-m4-spi']:
             saved = file.read_bytes()
             file.write_bytes(saved+b'\n# changed\n')
             bad = self.path / 'rejected'

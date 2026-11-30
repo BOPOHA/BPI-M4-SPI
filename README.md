@@ -1,11 +1,12 @@
 # BPI-M4-SPI
 
 SPI boot firmware for the original Banana Pi BPI-M4 (Realtek RTD1395).
-One RPM contains both **1 GiB and 2 GiB** variants and a board command for
-private NOR preparation and explicit manual updates. First installation on
-Ubuntu/Armbian uses a directly downloaded/unpacked RPM and its static aarch64
-helper; Fedora updates can use DNF. Installation only places
-files on disk. See [installation, rollback and qualification](docs/SPI-INSTALL.md).
+The `bpi-m4-spi` firmware RPM contains both **1 GiB and 2 GiB** variants.
+The independent `bpi-m4-spi-tools` RPM supplies a static Go image preparation
+program and one Bash command for private captures and explicit manual updates.
+First installation on Ubuntu/Armbian downloads and unpacks both RPMs;
+Fedora updates can use DNF. Installation only places files on disk.
+See [installation, rollback and qualification](docs/SPI-INSTALL.md).
 
 ## Build with COPR
 
@@ -15,22 +16,32 @@ repository, on the current `main` branch:
 ```sh
 make configure
 make build
+# Rebuild only the userspace tools, without U-Boot or BSP sources:
+make build PACKAGE=bpi-m4-spi-tools
 ```
 
-`make configure` registers this Git repository as the `bpi-m4-spi` SCM package
-in [vorona/bpi-m4](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/).
-`make build` starts its native `fedora-45-aarch64` build from committed Git.
-Push verified changes before building; uncommitted files are not build inputs.
-There are no local firmware builds or GitHub artifact bundles.
+`make configure` registers both SCM packages in
+[vorona/bpi-m4](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/).
+`make build` starts independent native `fedora-45-aarch64` builds from committed
+Git. Select either package with `PACKAGE=bpi-m4-spi` or
+`PACKAGE=bpi-m4-spi-tools`. Push verified changes before building;
+uncommitted files are not build inputs. Boot firmware builds run only in COPR.
 
-[The SPEC](packaging/bpi-m4-spi.spec) defines upstream revisions, source archive
-SHA256s, patches, both RAM configurations, packing, reference comparisons and
-RPM contents. [.copr/Makefile](.copr/Makefile) only creates the source RPM in
-COPR's isolated source worker. Source integrity uses `sha256sum`; RPM/stage
-integrity uses `rpm -V` and `sha256sum`, with no project Python checksum tool.
-The SPEC downloads the immutable official BSP archive but extracts only its
-flash-writer references and retained early firmware. Both builds use native
-GCC and current OpenSSL; no SDK toolchain or x86 vendor executable is run.
+[The firmware SPEC](packaging/bpi-m4-spi.spec) defines upstream revisions,
+source archive SHA256s, patches, both RAM configurations, packing, reference
+comparisons and firmware files. [The tools SPEC](packaging/bpi-m4-spi-tools.spec)
+builds only the Go program and packages the Bash command; it downloads no BSP
+or U-Boot sources. [.copr/Makefile](.copr/Makefile) creates source RPMs in COPR's
+isolated source worker. Integrity uses standard `sha256sum` and `rpm -V`,
+with no project Python checksum tool.
+
+Firmware uses native GCC and OpenSSL for vendor packing/reference checks.
+The tools follow [hamsterd](https://github.com/BOPOHA/hamsterd)'s Go module,
+`cmd/` and `CGO_ENABLED=0` portable build pattern. Only the Go standard library
+is linked; no OpenSSL, glibc, downloaded modules or relink files are needed at
+runtime. `make tools` builds this Linux userspace program locally; `make vet`
+checks it. The Bash command delegates device reads/programming to native
+`mtd-utils`; the Go program only opens regular files.
 
 The normal boot banner includes:
 
@@ -45,12 +56,13 @@ The same identities and RAM selection are installed in
 
 `make test` runs board clock/SD/boot regressions and native image/Bash updater
 fault tests. The user installs test dependencies manually: GCC, Python 3,
-OpenSSL development headers, OpenSSL CLI and coreutils. Python is used for
+Go >= 1.26, OpenSSL CLI and coreutils. Python is used for
 tests and upstream U-Boot builds; it is not required by the installed updater.
-COPR runs these tests and the SPEC's ELF, mailbox, DDR/FSBL and packaging checks
-for both firmware variants.
+The tools build runs the 13 image/update regressions and Go vet; the firmware
+build runs the four board regressions plus ELF, mailbox, DDR/FSBL and packing
+checks for both variants.
 
-Local refactor regressions: **17 passed**. Source RPM preparation passed;
+Local refactor regressions: **17 passed**. Firmware source RPM preparation passed;
 local synthetic packing checks match the vendor header/full-region reference
 for both RAM variants. Native firmware and full reference checks run in
 [COPR builds](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/);

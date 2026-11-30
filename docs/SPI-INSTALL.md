@@ -1,7 +1,8 @@
 # SPI installation and rollback
 
 Use the original BPI-M4 / RTD1395 and a physically confirmed 1 GiB or 2 GiB
-RAM size. One COPR RPM supplies both variants, a static aarch64 image helper
+RAM size. `bpi-m4-spi` supplies both firmware variants; the independently
+built `bpi-m4-spi-tools` supplies a static aarch64 Go image preparation program
 and one Bash command. First installation can run on Ubuntu/Armbian without
 installing the Fedora RPM or Fedora libraries. Updates on Fedora can use DNF.
 The user runs privileged/physical operations manually; no command requests
@@ -23,24 +24,29 @@ cat /proc/mtd
 This does not install or enable a NOR controller driver. A 5.9 kernel's usable
 boot NOR interface must be inspected; enabling MTD alone is insufficient.
 If there is no whole-chip MTD character device, use the SD/UART capture route
-below. The helper has no shared-library/interpreter dependency, ignores
-system OpenSSL configuration and uses built-in AES/SHA; first-install runtime
+below. The Go program has no shared-library/interpreter dependency and uses
+standard-library AES/SHA/CRC32; first-install runtime
 on each older image still needs qualification. The RPM uses gzip payloads so
 older libarchive/rpm2cpio versions can extract it.
 
 Select a successful `fedora-45-aarch64` build from
 [COPR](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/) and its
-binary `bpi-m4-spi-...aarch64.rpm`, not the source RPM. Set `rpm_url` and
-`expected_sha256` to the exact artifact URL/hash from the reviewed build report:
+binary `bpi-m4-spi-...aarch64.rpm` and `bpi-m4-spi-tools-...aarch64.rpm`,
+not source RPMs. They build independently and may have different source
+revisions. Set the exact URLs/hashes from the reviewed build report:
 
 ```sh
-curl -fL "$rpm_url" -o bpi-m4-spi.rpm
-printf '%s  bpi-m4-spi.rpm\n' "$expected_sha256" | sha256sum --check --strict
+curl -fL "$firmware_rpm_url" -o bpi-m4-spi.rpm
+curl -fL "$tools_rpm_url" -o bpi-m4-spi-tools.rpm
+printf '%s  bpi-m4-spi.rpm\n%s  bpi-m4-spi-tools.rpm\n' \
+  "$firmware_sha256" "$tools_sha256" | sha256sum --check --strict
 mkdir -m 0700 user-spi
 cd user-spi
 bsdtar -xf ../bpi-m4-spi.rpm
-sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS
-revision=$(awk -F= '$1 == "revision" {print $2}' usr/lib/bpi-m4/spi/2GB/build-info)
+bsdtar -xf ../bpi-m4-spi-tools.rpm
+sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS \
+  usr/share/bpi-m4-spi-tools/SHA256SUMS
+revision=$(awk -F= '$1 == "revision" {print $2}' usr/share/bpi-m4-spi-tools/build-info)
 curl -fL "https://raw.githubusercontent.com/BOPOHA/BPI-M4-SPI/${revision}/scripts/bpi-m4-spi" -o bpi-m4-spi
 cmp bpi-m4-spi usr/sbin/bpi-m4-spi
 ```
@@ -87,10 +93,11 @@ The user enables the COPR repository once and installs the package:
 
 ```sh
 dnf copr enable vorona/bpi-m4
-dnf install bpi-m4-spi
-rpm -q bpi-m4-spi
-rpm -V bpi-m4-spi
+dnf install bpi-m4-spi bpi-m4-spi-tools
+rpm -q bpi-m4-spi bpi-m4-spi-tools
+rpm -V bpi-m4-spi bpi-m4-spi-tools
 cat /usr/lib/bpi-m4/spi/2GB/build-info
+cat /usr/share/bpi-m4-spi-tools/build-info
 cat /proc/mtd
 ```
 
@@ -130,13 +137,14 @@ Linux erase/program and rollback remain unqualified.
 
 ## Prepare without writing NOR
 
-The RPM must already be installed: it supplies the native helper and firmware.
+Both RPMs must already be installed: they supply the Go program, Bash command
+and firmware.
 Use persistent SD storage with at least 128 MiB free and a new directory. The
 user can download the Bash entry point from the exact revision recorded by
-that RPM, verify it matches the installed copy, then run preparation:
+the tools RPM, verify it matches the installed copy, then run preparation:
 
 ```sh
-revision=$(awk -F= '$1 == "revision" {print $2}' /usr/lib/bpi-m4/spi/2GB/build-info)
+revision=$(awk -F= '$1 == "revision" {print $2}' /usr/share/bpi-m4-spi-tools/build-info)
 curl -fL "https://raw.githubusercontent.com/BOPOHA/BPI-M4-SPI/${revision}/scripts/bpi-m4-spi" -o bpi-m4-spi
 cmp bpi-m4-spi /usr/sbin/bpi-m4-spi
 bash ./bpi-m4-spi prepare 2 /var/lib/bpi-m4-spi/user-update
@@ -149,7 +157,7 @@ Stop if download or comparison fails. Use `1GB` and `prepare 1` on a confirmed
 1 GiB board. Alternatively, run the installed command directly:
 `bpi-m4-spi prepare 2 /var/lib/bpi-m4-spi/user-update`.
 
-Preparation verifies the installed RPM, reads the entire chip twice and
+Preparation verifies both installed RPMs, reads the entire chip twice and
 requires matching captures. The helper verifies the encrypted vendor header
 and digest, the selected RAM's exact DDR record and retained FSBL. It overlays
 only the new header/payload, retaining the installed ROM/parameters below
@@ -333,9 +341,10 @@ image format/bounds, private recovery extraction, native `mtd-utils` delegation,
 no-op/stale-baseline checks, simulated write/readback faults and restoration.
 The SPEC parses and pinned source archives match their SHA256s. Both RAM
 variants' headers and complete regions match the rebuilt vendor binder in
-local synthetic packing checks. Published COPR RPMs must pass both native
-firmware builds, all 17 regressions, ELF/mailbox/configuration checks, DDR/FSBL
-records and 12 SHA, 8 AES and 3 RSA reference comparisons. Verify the selected
+local synthetic packing checks. Published COPR builds must pass both native firmware variants and four board
+regressions, ELF/mailbox/configuration checks, DDR/FSBL records and 12 SHA,
+8 AES and 3 RSA reference comparisons. The independent tools build must pass
+13 image/update regressions, Go vet and static-binary checks. Verify the selected
 [COPR build](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/)
 status and logs before installation.
 

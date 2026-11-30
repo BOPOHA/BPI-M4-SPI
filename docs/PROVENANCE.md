@@ -61,9 +61,10 @@ tests: it can register a whole chip or cmdline-selected partitions. The build's
 header key is derived from the pinned BSP's existing mode-97 inputs; it is a
 format-decoding input, not a board OTP key or secure boot authentication.
 
-The installed image helper statically links Fedora OpenSSL (Apache-2.0) and
-glibc (LGPL-2.1-or-later) for older aarch64 Linux installation. Their notices
-are included in the RPM, with the helper's non-LTO object and native relink
-command under `usr/lib/bpi-m4/spi/relink`. The source RPM contains the helper
-source/recipe; library package versions identify the matching Fedora source
-RPMs. Static linkage does not change the retained boot firmware's terms.
+`cmd/bpi-m4-spi-image/main.go` prepares only regular files using Go's standard
+AES, SHA256 and CRC32 implementations. The independent `bpi-m4-spi-tools` RPM
+builds it with `CGO_ENABLED=0`, following the portable Go build pattern in
+[hamsterd](https://github.com/BOPOHA/hamsterd). It has no OpenSSL or glibc runtime
+dependency and includes the Go standard library's BSD-3-Clause notice.
+OpenSSL remains a native firmware build dependency for vendor packing and
+reference checks; neither RPM ships OpenSSL libraries or a relink object.
