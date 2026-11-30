@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Host-only RTD1395 packaging primitives, using current OpenSSL EVP/BN APIs.
  * Format: pinned flash_writer_vm sources. Obfuscation mode 97 is reconstructed
- * from the supplied obfuse_h and compared with it in Mock. No flash operations.
+ * from the supplied obfuse_h; pinned vectors are checked in the SPEC. No flash operations.
  */
 #include <errno.h>
 #include <stdint.h>

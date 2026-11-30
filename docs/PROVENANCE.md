@@ -30,11 +30,13 @@ Their Realtek attribution and GPL-2.0-only notices are retained. The SPI target 
 
 `src/spi/spi-tools.c` implements the pinned packaging format using current
 OpenSSL APIs. The mode-97 key derivation was reconstructed from the BSP's native
-`obfuse_h` reference and verified against it inside Mock. `spi-layout.c` follows
+`obfuse_h` reference and verified against it on the host. The SPEC checks those
+pinned AES vectors natively in COPR. `spi-layout.c` follows
 the RTD1395 `bindAllBins.c` layout and is compared with the rebuilt reference.
 Vendor Perl RSA formatting and native-host reference generators are confined to
-build comparisons, not shipped as runtime helpers. See [SPI-BOOT.md](SPI-BOOT.md)
-for pinned identities, retained firmware hashes and format details.
+build comparisons, not shipped as runtime helpers. The SPEC pins input
+identities and DDR records and compares the full region with the rebuilt
+vendor binder.
 
 The SPI RPM additionally contains the pinned vendor ARM/MIPS ROM and encrypted
 FSBL blobs. The BSP does not establish their separate redistribution terms;
@@ -42,14 +44,14 @@ FSBL blobs. The BSP does not establish their separate redistribution terms;
 package. Do not infer public firmware distribution rights from a successful build.
 
 
-Official U-Boot and vendor BSP inputs are pinned in scripts/build-spi.bash.
+Official U-Boot and vendor BSP inputs and archive hashes are pinned in packaging/bpi-m4-spi.spec.
 Archives and private chip dumps are not tracked.
 
 `src/spi/ram-crc32.S` and `ram-handoff.S` are imported unchanged from the frozen
 BPI-M4-fc revision cited above (`src/diagnostics/spi-ram-{crc32,handoff}.S`).
 They retain GPL-2.0-or-later notices. The handoff size is filled from the
 actual original loader captured during preparation, not an SDK build.
-The vendor loader/captured factory data stays in the operator's private stage.
+The vendor loader/captured factory data stays in the user's private stage.
 
 Linux capture/program operations delegate to the board's native distribution
 `mtd-utils`: `mtd_debug` for readback and `flashcp -p` for differing-block

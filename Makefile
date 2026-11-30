@@ -1,20 +1,17 @@
 .DEFAULT_GOAL := help
-export PATH := $(CURDIR)/scripts/rpm-tools:$(PATH)
 export PYTHONDONTWRITEBYTECODE := 1
-JOBS ?= 8
-SPI_DRAM_GIB ?= 2
-.PHONY: help spi srpm-spi test checks clean clean-hard
+COPR_CLI ?= copr-cli
+PROJECT := vorona/bpi-m4
+.PHONY: help configure build test
 help:
-	@echo 'make spi / srpm-spi / test; no OS/image build or flashing'
-spi:
-	./scripts/build-spi.bash build $(JOBS) $(SPI_DRAM_GIB)
-srpm-spi:
-	./scripts/build-spi.bash srpm $(JOBS) $(SPI_DRAM_GIB)
+	@echo 'make configure; make build; make test'
+	@echo 'COPR builds both RAM variants in one native fedora-45-aarch64 RPM.'
+configure:
+	"$(COPR_CLI)" add-package-scm --clone-url https://github.com/BOPOHA/BPI-M4-SPI.git \
+	  --commit main --spec packaging/bpi-m4-spi.spec --method make_srpm \
+	  --name bpi-m4-spi --webhook-rebuild off "$(PROJECT)"
+build:
+	"$(COPR_CLI)" build-package --nowait -r fedora-45-aarch64 --name bpi-m4-spi "$(PROJECT)"
 test:
+	bash -n scripts/bpi-m4-spi
 	python3 -m unittest discover -s tests -v
-checks:
-	./scripts/build-checks.bash $(JOBS)
-clean:
-	./scripts/clean-rpm-work.bash work/rpms out/spi out/srpms
-clean-hard:
-	git clean -dffX
