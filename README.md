@@ -71,9 +71,10 @@ manifests verified; exact artifact URLs/hashes are in the installation guide.
 
 The packaged Go program also passed board tests on synthetic regular files
 using both actual firmware variants, including DDR mismatch rejection.
-Physical Linux r14 NOR read qualification passed previously; installed-package
-preparation still needs the manually installed native utilities. These RPMs
-have not been flashed. Ubuntu/Armbian 5.9 execution, erase/write, restoration,
+Physical Linux r14 NOR read qualification and installed-package preparation
+passed: two complete matching reads, validated DDR/FSBL and a private target
+with the measured erase span. RPM verification was clean; SD root and RW eMMC
+mount were preserved. These RPMs have not been flashed. Ubuntu/Armbian 5.9 execution, erase/write, restoration,
 cold boots and the new banner on UART remain pending. See the guide's hardware
 evidence and acceptance sequence.
 

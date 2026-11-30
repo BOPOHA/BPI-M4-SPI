@@ -378,12 +378,24 @@ references: 1 GiB `5f0cd5d026db46ac09c26ae4d56c844413da7311419d60e546c2b09b48796
 `8f7141fb`; 2 GiB `0cf6b6f26d25c34817c8f4fabf66c5f4a3ddb56f306c7a6d34361d5bef89d987` /
 `add54c7c`. Actual 1 GiB/2 GiB DDR mixing was rejected before output.
 These were regular-file tests; they did not read or program physical NOR.
-The full unpacked Bash workflow stopped before staging because the minimal
-board lacked `cmp`; the tools RPM requires `diffutils`, and the Ubuntu guide
-installs it explicitly. Installed-package preparation remains pending.
+The user then installed both exact RPMs with native `mtd-utils` 2.3.1 and
+`diffutils` 3.12. Independent SSH inspection confirmed those versions,
+clean `rpm -V`, the r14 NOR mapping, SD root and RW eMMC mount.
 
-Remaining hardware work: first-install execution on Ubuntu/Armbian 5.9 and
-read-only preparation with the installed Fedora RPM; Linux
+The user's installed-package `prepare 2` log records a successful read-only
+stage at `/var/tmp/user-spi-copr-11408014`: two complete 16,777,216-byte NOR
+reads matched; header/DDR/FSBL checks passed; the original SHA256 remains
+`f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651`.
+The full target SHA256 is
+`6614de3dc0a18f98d0c35bfd084fc5e3e9eeaea6fda84fa336e8364f6d67c062`.
+The reported erase span is decimal `196608 315392`, or offset `0x30000`,
+length `0x4d000`, ending at `0x7d000` (77 measured 4 KiB erase blocks).
+ROM/parameters and factory data are preserved by preparation; physical NOR
+was not erased/programmed and the board was not rebooted.
+The current modern loader contains no recognized original vendor RAM writer,
+so the user must retain the previously qualified private UART recovery set.
+
+Remaining hardware work: first-install execution on Ubuntu/Armbian 5.9; Linux
 erase/program correctness, timeouts/error reporting, full-chip target readback;
 manual original restoration/readback; new-loader and original-loader cold boots;
 new banner on UART; Server/Media, SD/eMMC and networking regressions. Fault-test
