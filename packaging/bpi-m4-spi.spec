@@ -14,7 +14,7 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 6.git%{source_revision}%{?dist}
+Release: 7.git%{source_revision}%{?dist}
 Summary: Original Banana Pi M4 SPI boot firmware for both RAM variants
 License: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND LZMA-SDK-9.22 AND (GPL-2.0-or-later WITH eCos-exception-2.0) AND LicenseRef-Realtek-Firmware
 URL: https://github.com/%{build_repo}
@@ -69,13 +69,13 @@ for file in cmd/elf.c lib/elf.c lib/sha1.c lib/hashtable.c lib/lz4.c lib/lz4_wra
     sed -n '1,/^#include/{ /^#include/!p; }' "$file" >>U-Boot-NOTICES
 done
 for file in Kconfig Makefile board.c spi-boot.c lowlevel.S secondary.S; do
-    install -Dpm0644 "bpi-m4-spi/src/spi/$file" "board/bananapi/bpi-m4-fc/$file"
+    install -Dpm0644 "bpi-m4-spi/src/spi/$file" "board/bananapi/bpi-m4/$file"
 done
 for file in sd.c cpus.c; do
-    install -Dpm0644 "bpi-m4-spi/src/u-boot/$file" "board/bananapi/bpi-m4-fc/$file"
+    install -Dpm0644 "bpi-m4-spi/src/u-boot/$file" "board/bananapi/bpi-m4/$file"
 done
-install -Dpm0644 bpi-m4-spi/src/spi/bpi-m4-fc.h include/configs/bpi-m4-fc.h
-install -Dpm0644 bpi-m4-spi/src/spi/board.dts arch/arm/dts/bpi-m4-fc.dts
+install -Dpm0644 bpi-m4-spi/src/spi/bpi-m4.h include/configs/bpi-m4.h
+install -Dpm0644 bpi-m4-spi/src/spi/board.dts arch/arm/dts/bpi-m4.dts
 install -Dpm0644 bpi-m4-spi/src/spi/defconfig configs/bpi_m4_spi_defconfig
 export SOURCE_DATE_EPOCH=$(stat -c %%Y bpi-m4-spi/packaging/bpi-m4-spi.spec)
 
@@ -167,7 +167,6 @@ for ram in 1 2; do
     grep -aFq 'U-Boot 2027.01-rc3' "$out/u-boot.bin"
     grep -aFq '%{build_repo} %{source_revision} (COPR %{copr_project})' "$out/u-boot.bin"
     grep -aFq 'BPI_M4_SPI_BOOT' "$out/u-boot.bin"
-    ! grep -aFq 'BPI_M4_FC_BOOT' "$out/u-boot.bin"
     for option in BPI_M4_SPI CMD_SYSBOOT FS_EXT4 EFI_PARTITION ENV_IS_NOWHERE OF_BOARD_SETUP GICV2; do
         grep -Fx "CONFIG_$option=y" "$out/.config"
     done
@@ -177,7 +176,7 @@ for ram in 1 2; do
     test -n "$pen_start" && test -n "$pen_end"
     test "$((0x$pen_end - 0x$pen_start))" -gt 0
     test "$((0x$pen_end - 0x$pen_start))" -le "$((0x1000))"
-    readelf -r "$out/board/bananapi/bpi-m4-fc/secondary.o" >"$out/secondary-relocations.log"
+    readelf -r "$out/board/bananapi/bpi-m4/secondary.o" >"$out/secondary-relocations.log"
     ! grep -Fq "'.rela.text'" "$out/secondary-relocations.log"
     objdump -d --disassemble=bpi_m4_secondary_pen "$out/u-boot" >"$out/secondary-disassembly.log"
     grep -Eq 'ldr[[:space:]]+w0,[[:space:]]*\[x16\]' "$out/secondary-disassembly.log"
@@ -262,6 +261,9 @@ printf 'PASS: both RAM variants; ELF/mailbox/boot contract; DDR/FSBL; 12 SHA, 8 
 %{_prefix}/lib/bpi-m4/spi
 
 %changelog
+* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-7
+- Use BPI-M4 board identifiers and remove references to development repositories.
+
 * Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-6
 - Package U-Boot component licenses and copyright notices with accurate metadata.
 - Remove unused SD initialization and its test; retain the active SD/boot checks.

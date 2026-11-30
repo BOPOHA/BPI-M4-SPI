@@ -17,7 +17,7 @@
         status = "okay";
     };
     sd: mmc@98010400 {
-        compatible = "bananapi,bpi-m4-fc-sd";
+        compatible = "bananapi,bpi-m4-sd";
         reg = <0x98010400 0x400>;
         bus-width = <1>;
         max-frequency = <25000000>;

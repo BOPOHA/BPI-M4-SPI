@@ -260,9 +260,9 @@ static int bind(struct udevice *dev) {
     return mmc_bind(dev, &p->mmc, &p->cfg);
 }
 static const struct dm_mmc_ops ops = { .send_cmd = send_cmd, .set_ios = set_ios, .get_cd = get_cd };
-static const struct udevice_id ids[] = { { .compatible = "bananapi,bpi-m4-fc-sd" }, { } };
-U_BOOT_DRIVER(bpi_m4_fc_sd) = {
-    .name = "bpi_m4_fc_sd", .id = UCLASS_MMC, .of_match = ids,
+static const struct udevice_id ids[] = { { .compatible = "bananapi,bpi-m4-sd" }, { } };
+U_BOOT_DRIVER(bpi_m4_sd) = {
+    .name = "bpi_m4_sd", .id = UCLASS_MMC, .of_match = ids,
     .ops = &ops, .probe = probe, .bind = bind,
     .priv_auto = sizeof(struct bpi_sd), .plat_auto = sizeof(struct bpi_sd_plat),
 };

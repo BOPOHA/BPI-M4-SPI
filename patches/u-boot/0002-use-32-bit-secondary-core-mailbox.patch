@@ -12,7 +12,7 @@ See docs/PROVENANCE.md for the pinned source reference and attribution.
  slave_cpu:
  	wfe
  	ldr	x1, =CPU_RELEASE_ADDR
-+#ifdef CONFIG_TARGET_BPI_M4_FC
++#ifdef CONFIG_TARGET_BPI_M4
 +	ldr	w0, [x1]
 +#else
  	ldr	x0, [x1]

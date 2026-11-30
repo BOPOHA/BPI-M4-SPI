@@ -1,4 +1,4 @@
-if TARGET_BPI_M4_FC
+if TARGET_BPI_M4
 config BPI_M4_SPI
     bool
     default y
@@ -7,11 +7,11 @@ config BPI_M4_RAM_SIZE
     hex "Installed RAM size (must match the packaged DDR settings)"
     default 0x80000000
 config SYS_BOARD
-    default "bpi-m4-fc"
+    default "bpi-m4"
 config SYS_VENDOR
     default "bananapi"
 config SYS_CONFIG_NAME
-    default "bpi-m4-fc"
+    default "bpi-m4"
 config TEXT_BASE
     default 0x00100000
 config HAS_CUSTOM_SYS_INIT_SP_ADDR

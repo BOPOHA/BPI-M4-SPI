@@ -1,9 +1,9 @@
 # Source provenance and licenses
 
-Extracted from the user's retained BPI-M4-fc checkout at
-`ab5375ceb78cdb83a8fc3d87257f866a81a5d35d`. That historical repository is no
-longer available on GitHub; the retained sources below are included here,
-and builds depend only on the official archives pinned in the SPEC.
+This repository contains the original BPI-M4 board port and firmware packing
+sources. Builds use the official U-Boot and BPI-SINOVOIP/BPI-M4-bsp archives
+pinned in the SPEC. The board adaptations and their source identities are
+recorded below; no separate development checkout is required.
 Imported copyright and GPL notices remain in source files; see [LICENSE.md](../LICENSE.md).
 
 ## U-Boot adaptations
@@ -72,10 +72,9 @@ package. Do not infer public firmware distribution rights from a successful buil
 Official U-Boot and vendor BSP inputs and archive hashes are pinned in packaging/bpi-m4-spi.spec.
 Archives and private chip dumps are not tracked.
 
-`src/spi/ram-crc32.S` and `ram-handoff.S` are imported unchanged from the frozen
-BPI-M4-fc revision cited above (`src/diagnostics/spi-ram-{crc32,handoff}.S`).
-They retain GPL-2.0-or-later notices. Their SHA-256 values match that frozen
-checkout: CRC helper source
+`src/spi/ram-crc32.S` and `ram-handoff.S` are the retained RAM recovery
+routines and carry GPL-2.0-or-later notices. Their SHA-256 source identities
+are: CRC helper
 `e649593893f4a63412bcf47e67ce0513d6bfbac8d862a0314465bcb9d104eff1`;
 handoff source
 `f0669999be1936137530b81502057f0f4798ab664d8027e473e6af2ada72c021`.

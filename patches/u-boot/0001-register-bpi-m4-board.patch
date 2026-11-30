@@ -10,7 +10,7 @@ The board implementation is shipped separately in the source inputs.
  	select ENV_RELOC_GD_ENV_ADDR
  	imply CMD_DM
 +
-+config TARGET_BPI_M4_FC
++config TARGET_BPI_M4
 +    bool "Original Banana Pi M4 with existing SPI DDR firmware"
 +    select ARM64
 +    select DM
@@ -25,4 +25,4 @@ The board implementation is shipped separately in the source inputs.
  
  endmenu
 +
-+source "board/bananapi/bpi-m4-fc/Kconfig"
++source "board/bananapi/bpi-m4/Kconfig"
