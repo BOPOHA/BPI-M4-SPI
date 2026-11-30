@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="638"
+viewBox="0 0 1140 638" role="img" aria-labelledby="title description">
+<title id="title">BPI-M4 SPI: update and restore</title>
+<desc id="description">Instruction walkthrough with condensed example output.
+Commands are run manually. This is not a hardware recording.
+Open the transcript for copyable commands. Hover to pause.
+Reduced motion shows the first screen.</desc>
+<style>
+text {font:16px 'DejaVu Sans Mono',ui-monospace,monospace;fill:#d5dfe8}
+.heading {font-size:16px} .phase,.footer {font-size:12px;fill:#99aec0}
+.note {fill:#99aec0} .success {fill:#83e3b7}
+.frame {opacity:0;animation:show 60s steps(1,end) infinite}
+#frame-0 {opacity:1} svg:hover .frame {animation-play-state:paused}
+@keyframes show {0%{opacity:1} 16.6667%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce) {
+.frame {display:none;animation:none} #frame-0 {display:inline}
+}
+</style>
+<rect width="1140" height="638" rx="10" fill="#101820"/>
+<path d="M10 0H1130Q1140 0 1140 10V48H0V10Q0 0 10 0" fill="#1f2830"/>
+<circle cx="23" cy="24" r="5.5" fill="#fa777b"/>
+<circle cx="44" cy="24" r="5.5" fill="#f6ca7b"/>
+<circle cx="65" cy="24" r="5.5" fill="#83dcb3"/>
+<text class="heading" x="87" y="29">BPI-M4 SPI: update and restore</text>
+<g id="frame-0" class="frame" style="animation-delay:0s"><text class="phase" x="1116" y="29" text-anchor="end">1/6 Inspect boot NOR</text><text class="text" x="24" y="80" xml:space="preserve">dnf copr enable vorona/bpi-m4</text>
+<text class="text" x="24" y="103" xml:space="preserve">dnf install bpi-m4-spi bpi-m4-spi-tools</text>
+<text class="text" x="24" y="126" xml:space="preserve">spi_tool=bpi-m4-spi</text>
+<text class="text" x="24" y="149" xml:space="preserve">spi_work=&quot;$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)&quot;</text>
+<text class="text" x="24" y="172" xml:space="preserve">cat /proc/mtd</text>
+<text class="note" x="24" y="195" xml:space="preserve"># Confirm whole-chip NOR on the boot SFC at 0x9801a800.</text>
+<text class="text" x="24" y="218" xml:space="preserve">spi_mtd=/dev/mtd0</text>
+<text class="text" x="24" y="241" xml:space="preserve">spi_ram=2</text>
+<text class="text" x="24" y="264" xml:space="preserve">&quot;$spi_tool&quot; inspect &quot;$spi_mtd&quot;</text>
+<text class="text" x="24" y="287" xml:space="preserve"></text>
+<text class="note" x="24" y="310" xml:space="preserve"># Require matching 16 MiB reads and supported erase geometry.</text>
+<text class="note" x="24" y="333" xml:space="preserve"># Use 1 only for physically confirmed 1 GiB RAM.</text></g>
+<g id="frame-1" class="frame" style="animation-delay:10s"><text class="phase" x="1116" y="29" text-anchor="end">2/6 Prepare and retain the original</text><text class="text" x="24" y="80" xml:space="preserve">&quot;$spi_tool&quot; prepare &quot;$spi_ram&quot; &quot;${spi_work:?}/update&quot; &quot;$spi_mtd&quot;</text>
+<text class="text" x="24" y="103" xml:space="preserve">cat &quot;$spi_work/update/discovery.txt&quot;</text>
+<text class="text" x="24" y="126" xml:space="preserve">cat &quot;$spi_work/update/stage/SPAN&quot;</text>
+<text class="text" x="24" y="149" xml:space="preserve">(cd &quot;$spi_work/update/stage&quot; &amp;&amp;</text>
+<text class="text" x="24" y="172" xml:space="preserve">  sha256sum --check --strict SHA256SUMS)</text>
+<text class="text" x="24" y="195" xml:space="preserve"></text>
+<text class="note" x="24" y="218" xml:space="preserve"># Preparation performs no erase or write.</text>
+<text class="note" x="24" y="241" xml:space="preserve"># Copy update/ to another device and verify that copy.</text>
+<text class="note" x="24" y="264" xml:space="preserve"># Keep ORIGINAL.BIN and the recovery files.</text></g>
+<g id="frame-2" class="frame" style="animation-delay:20s"><text class="phase" x="1116" y="29" text-anchor="end">3/6 Apply and verify BOPOHA SPI</text><text class="text" x="24" y="80" xml:space="preserve">&quot;$spi_tool&quot; apply &quot;${spi_work:?}/update/stage&quot; &quot;$spi_mtd&quot;</text>
+<text class="success" x="24" y="103" xml:space="preserve"># Complete 16777216-byte target verified. No reboot performed.</text>
+<text class="text" x="24" y="126" xml:space="preserve"></text>
+<text class="text" x="24" y="149" xml:space="preserve">sha256sum &quot;$spi_work/update/stage/TARGET.BIN&quot;</text>
+<text class="text" x="24" y="172" xml:space="preserve">&quot;$spi_tool&quot; inspect &quot;$spi_mtd&quot;</text>
+<text class="text" x="24" y="195" xml:space="preserve"></text>
+<text class="note" x="24" y="218" xml:space="preserve"># Require matching target and NOR hashes.</text>
+<text class="note" x="24" y="241" xml:space="preserve"># Only changed blocks are programmed. The complete chip is verified.</text>
+<text class="note" x="24" y="264" xml:space="preserve"># BOPOHA SPI boots a compatible Linux 7.x extlinux SD image.</text>
+<text class="note" x="24" y="287" xml:space="preserve"># Keep Linux running for a write-process test without a reboot.</text></g>
+<g id="frame-3" class="frame" style="animation-delay:30s"><text class="phase" x="1116" y="29" text-anchor="end">4/6 Download BPI-SINOVOIP U-Boot</text><text class="text" x="24" y="80" xml:space="preserve">bsp_revision=&#x27;25f5b88ec4ba34029f964693dc34028b26e6c67c&#x27;</text>
+<text class="text" x="24" y="103" xml:space="preserve">bsp_url=&#x27;https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp&#x27;</text>
+<text class="text" x="24" y="126" xml:space="preserve">vendor_sha256=&#x27;7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915&#x27;</text>
+<text class="text" x="24" y="149" xml:space="preserve">curl -fL &quot;$bsp_url/$bsp_revision/rtk-pack/rtk/bpi-m4/&quot;\</text>
+<text class="text" x="24" y="172" xml:space="preserve">&#x27;configs/default/linux/u-boot-bpi-m4.bin&#x27; \</text>
+<text class="text" x="24" y="195" xml:space="preserve">  -o &quot;${spi_work:?}/vendor-uboot.bin&quot; &amp;&amp;</text>
+<text class="text" x="24" y="218" xml:space="preserve">printf &#x27;%s  %s\n&#x27; &quot;$vendor_sha256&quot; &quot;$spi_work/vendor-uboot.bin&quot; |</text>
+<text class="text" x="24" y="241" xml:space="preserve">  sha256sum --check --strict</text>
+<text class="text" x="24" y="264" xml:space="preserve"></text>
+<text class="note" x="24" y="287" xml:space="preserve"># Require vendor-uboot.bin: OK.</text>
+<text class="note" x="24" y="310" xml:space="preserve"># This is a loader component, not a complete factory chip image.</text>
+<text class="note" x="24" y="333" xml:space="preserve"># The tool retains board DDR, FSBL, ROM, and factory data.</text></g>
+<g id="frame-4" class="frame" style="animation-delay:40s"><text class="phase" x="1116" y="29" text-anchor="end">5/6 Restore the vendor loader</text><text class="text" x="24" y="80" xml:space="preserve">&quot;$spi_tool&quot; --original &quot;${spi_work:?}/vendor-uboot.bin&quot; \</text>
+<text class="text" x="24" y="103" xml:space="preserve">  --original-sha256 &quot;$vendor_sha256&quot; \</text>
+<text class="text" x="24" y="126" xml:space="preserve">  restore-original &quot;$spi_ram&quot; &quot;$spi_work/vendor-restore&quot; &quot;$spi_mtd&quot;</text>
+<text class="success" x="24" y="149" xml:space="preserve"># Complete 16777216-byte target verified. No reboot performed.</text>
+<text class="text" x="24" y="172" xml:space="preserve"></text>
+<text class="note" x="24" y="195" xml:space="preserve"># Vendor boot uses the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD setup.</text>
+<text class="note" x="24" y="218" xml:space="preserve"># The Linux kernel is on SD. It has a separate version from SPI.</text>
+<text class="note" x="24" y="241" xml:space="preserve"># For another BOPOHA write, use flash with a new directory.</text>
+<text class="note" x="24" y="264" xml:space="preserve"># Do not change RAM variants or program a partial boot.bin directly.</text></g>
+<g id="frame-5" class="frame" style="animation-delay:50s"><text class="phase" x="1116" y="29" text-anchor="end">6/6 Restore the exact saved original</text><text class="text" x="24" y="80" xml:space="preserve">&quot;$spi_tool&quot; rollback &quot;${spi_work:?}/update/stage&quot; \</text>
+<text class="text" x="24" y="103" xml:space="preserve">  &quot;$spi_work/rollback&quot; &quot;$spi_mtd&quot;</text>
+<text class="text" x="24" y="126" xml:space="preserve">&quot;$spi_tool&quot; apply &quot;$spi_work/rollback/stage&quot; &quot;$spi_mtd&quot;</text>
+<text class="text" x="24" y="149" xml:space="preserve">sha256sum &quot;$spi_work/update/stage/ORIGINAL.BIN&quot;</text>
+<text class="text" x="24" y="172" xml:space="preserve">&quot;$spi_tool&quot; inspect &quot;$spi_mtd&quot;</text>
+<text class="text" x="24" y="195" xml:space="preserve"></text>
+<text class="note" x="24" y="218" xml:space="preserve"># Require full verification and matching original/NOR hashes.</text>
+<text class="note" x="24" y="241" xml:space="preserve"># Use the SD image for the installed SPI before a manual power cycle.</text>
+<text class="note" x="24" y="264" xml:space="preserve"># One trusted full-chip reference can replace a duplicate backup on exact match.</text>
+<text class="note" x="24" y="287" xml:space="preserve"># Keep that reference at its recorded path for apply and rollback.</text></g>
+<path d="M24 599H1116" stroke="#26333e"/>
+<text class="footer" x="24" y="625">Run commands manually. Read the transcript. No automatic reboot.</text>
+</svg>

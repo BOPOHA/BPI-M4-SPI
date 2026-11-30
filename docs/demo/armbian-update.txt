@@ -1,0 +1,92 @@
+# title: BPI-M4 SPI: Armbian installation
+# Run commands manually in the board root terminal on aarch64 Linux.
+# Use confirmed 2 GiB RAM. Output is illustrative.
+# Keep the same shell. No local build is required.
+
+# frame: 1/6 Download the static COPR binary
+uname -m
+apt-get update
+apt-get install --no-install-recommends ca-certificates curl libarchive-tools
+spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
+copr_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4'
+copr_arch="$copr_url/fedora-45-aarch64"
+curl -fL "$copr_arch/11411650-bpi-m4-spi-tools/"\
+'bpi-m4-spi-tools-2.0-1.gitab3cb3795b04.fc45.aarch64.rpm' \
+  -o "${spi_work:?}/tools.rpm" &&
+printf '%s  %s\n' \
+  4f116ca495fff27d1e389c12f1832ca12c26aed810040217435751ebe132894c \
+  "$spi_work/tools.rpm" | sha256sum --check --strict
+
+# Require tools.rpm: OK. The executable was built in COPR.
+# The installed vendor SPI is read from the chip. No vendor download is needed first.
+
+# frame: 2/6 Download firmware and extract both RPMs
+curl -fL "$copr_arch/11408134-bpi-m4-spi/"\
+'bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64.rpm' \
+  -o "${spi_work:?}/firmware.rpm" &&
+printf '%s  %s\n' \
+  54a1bf5b047d62beb82a9bcc7b2e6155b331ead82b58ddbd9949c789a656b27d \
+  "$spi_work/firmware.rpm" | sha256sum --check --strict
+
+spi_root="${spi_work:?}/root"
+mkdir -m 0700 "$spi_root"
+bsdtar -xf "$spi_work/firmware.rpm" -C "$spi_root" &&
+bsdtar -xf "$spi_work/tools.rpm" -C "$spi_root" &&
+(cd "$spi_root" &&
+  sha256sum --check --strict usr/lib/bpi-m4/spi/SHA256SUMS \
+    usr/share/bpi-m4-spi-tools/SHA256SUMS)
+spi_tool="$spi_root/usr/bin/bpi-m4-spi"
+"$spi_tool" --version
+
+# Require both RPM hashes and every packaged checksum to report OK.
+# Extraction keeps the executable mode. No chmod is required.
+
+# frame: 3/6 Confirm the boot NOR device
+cat /proc/mtd
+readlink -f /sys/class/mtd/mtd0
+cat /sys/class/mtd/mtd0/type /sys/class/mtd/mtd0/size \
+  /sys/class/mtd/mtd0/erasesize /sys/class/mtd/mtd0/writesize
+
+# Confirm the whole-chip SFC at 0x9801a800 before selecting its node.
+# Require 16 MiB NOR, writesize 1, and 4..64 KiB erase geometry.
+spi_mtd=/dev/mtd0
+spi_ram=2
+"$spi_tool" inspect "$spi_mtd"
+
+# Names can differ in the vendor kernel. Pass the confirmed device explicitly.
+# If no whole-chip MTD exists, use the vendor UART capture and prepare-files route.
+
+# frame: 4/6 Prepare the original and target
+"$spi_tool" prepare "$spi_ram" "${spi_work:?}/update" "$spi_mtd"
+cat "$spi_work/update/discovery.txt"
+cat "$spi_work/update/stage/SPAN"
+(cd "$spi_work/update/stage" &&
+  sha256sum --check --strict SHA256SUMS)
+
+# Preparation performs no erase or write.
+# Keep update/stage/ORIGINAL.BIN for exact vendor restoration.
+# Copy the private stage to another device and verify it before apply.
+
+# frame: 5/6 Program and verify BOPOHA SPI
+"$spi_tool" apply "${spi_work:?}/update/stage" "$spi_mtd"
+# Complete 16777216-byte target verified. No reboot performed.
+
+sha256sum "$spi_work/update/stage/TARGET.BIN"
+"$spi_tool" inspect "$spi_mtd"
+
+# Require matching target and NOR hashes. Keep power on during programming.
+# BOPOHA SPI uses one U-Boot to load Linux and initramfs from extlinux.
+# Prepare the compatible SD image before a manual power cycle.
+# The vendor two-stage SD layout is not converted by flashing SPI.
+
+# frame: 6/6 Optional exact vendor rollback
+"$spi_tool" rollback "${spi_work:?}/update/stage" \
+  "$spi_work/rollback" "$spi_mtd"
+"$spi_tool" apply "$spi_work/rollback/stage" "$spi_mtd"
+sha256sum "$spi_work/update/stage/ORIGINAL.BIN"
+"$spi_tool" inspect "$spi_mtd"
+
+# Require full verification and matching original/NOR hashes.
+# Use the original Armbian card after restoring its captured vendor SPI.
+# Use the compatible BOPOHA image for the Linux 7.x boot path.
+# See RECOVERY.md if Linux cannot access the whole-chip MTD.

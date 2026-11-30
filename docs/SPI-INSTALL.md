@@ -1,18 +1,166 @@
-# SPI installation and rollback
+# Program SPI or restore BPI-SINOVOIP SPI
 
-The canonical guide is maintained with the separately released updater:
-[BPI-M4-SPI-tools: SPI-INSTALL.md](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/SPI-INSTALL.md).
-It covers first installation on Ubuntu/Armbian with the static Go executable
-and extracted firmware files, Fedora RPM installation, manual programming,
-original-loader restoration, reference-based backup skipping, rollback and
-UART recovery. Historical hardware qualification is recorded separately from
-the new Go MTD backend tests.
+Use the BPI-M4 / RTD1395 with a confirmed 1 GiB or 2 GiB RAM size.
+These examples use 2 GiB. Run commands manually in the board root terminal.
+Keep the same shell. No updater command reboots the board.
 
-This repository builds only the `bpi-m4-spi` firmware RPM, containing both
-1 GiB and 2 GiB variants. The tools RPM comes from
-[BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools).
-Both install files without programming storage or rebooting the board.
+BOPOHA SPI boots a compatible Linux 7.x SD image.
+BPI-SINOVOIP SPI uses the matching vendor 4.9 or Armbian 5.9 SD setup.
+The kernel is stored on SD. Its version is separate from the SPI version.
 
-[Firmware files and format](../README.md#firmware-files) define the shared
-interface. Existing private stages and UART recovery backups remain valid;
-repository separation itself does not require a firmware update.
+## Prepare the executable
+
+On Fedora:
+
+```sh
+dnf copr enable vorona/bpi-m4
+dnf install bpi-m4-spi bpi-m4-spi-tools
+spi_tool=bpi-m4-spi
+spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
+"$spi_tool" --version
+```
+
+On Armbian or Ubuntu, [download and extract both RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/DOWNLOADS.md).
+That procedure sets `spi_tool` and `spi_work` for use below.
+Use tools 2.0 or later. Extraction keeps executable mode.
+
+## Inspect the boot NOR
+
+Use a whole-chip MTD character device on the boot SFC at `0x9801a800`.
+The NOR capacity must be 16,777,216 bytes. Erase size must be 4–64 KiB,
+in powers of two. Writesize must be 1.
+
+```sh
+cat /proc/mtd
+readlink -f /sys/class/mtd/mtd0
+cat /sys/class/mtd/mtd0/type /sys/class/mtd/mtd0/size \
+  /sys/class/mtd/mtd0/erasesize /sys/class/mtd/mtd0/writesize
+```
+
+Use `/dev/mtd0` below only after you confirm that it is the whole-chip boot NOR.
+Change the assignment if the confirmed node has another number.
+Do not select a partition, `/dev/mtdblock*`, SD, eMMC, or header SPI.
+
+```sh
+spi_mtd=/dev/mtd0
+spi_ram=2
+"$spi_tool" inspect "$spi_mtd"
+```
+
+Use `spi_ram=1` on a confirmed 1 GiB board.
+Inspection reads the full chip twice and reports SHA256.
+If Linux has no usable whole-chip MTD, use [UART recovery](RECOVERY.md).
+
+## Program BOPOHA SPI
+
+Use persistent SD storage with at least 128 MiB free.
+Prepare the update without writing NOR:
+
+```sh
+"$spi_tool" prepare "$spi_ram" "${spi_work:?}/update" "$spi_mtd"
+cat "$spi_work/update/discovery.txt"
+cat "$spi_work/update/stage/SPAN"
+(cd "$spi_work/update/stage" &&
+  sha256sum --check --strict SHA256SUMS)
+```
+
+The stage contains `ORIGINAL.BIN`, `TARGET.BIN`, RAM size, span, and checksums.
+Preparation checks the header, DDR, FSBL, and protected data.
+Copy the private `update/` directory to another device. Verify that copy.
+Keep the recovery files and stable power available.
+
+Apply the stage:
+
+```sh
+"$spi_tool" apply "${spi_work:?}/update/stage" "$spi_mtd"
+```
+
+Wait for `Complete 16777216-byte target verified. No reboot performed.`
+Each changed block is erased, blank-checked, programmed, and read back.
+The tool then verifies the complete chip.
+
+```sh
+sha256sum "${spi_work:?}/update/stage/TARGET.BIN"
+"$spi_tool" inspect "$spi_mtd"
+```
+
+Require the two SHA256 values to match.
+An installed target causes no writes. A changed baseline stops before writing.
+
+For one prepare-and-apply command, use a new directory:
+
+```sh
+"$spi_tool" flash "$spi_ram" "${spi_work:?}/update-next" "$spi_mtd"
+```
+
+## Restore the exact original from a stage
+
+Prepare restoration from fresh chip reads, then apply it:
+
+```sh
+"$spi_tool" rollback "${spi_work:?}/update/stage" \
+  "$spi_work/rollback" "$spi_mtd"
+"$spi_tool" apply "$spi_work/rollback/stage" "$spi_mtd"
+sha256sum "$spi_work/update/stage/ORIGINAL.BIN"
+"$spi_tool" inspect "$spi_mtd"
+```
+
+Require complete verification and matching original/inspect hashes.
+This restores the full image saved before that update.
+It can restore BPI-SINOVOIP SPI when that was the saved original.
+
+## Download and restore the vendor loader
+
+Use this route when no full original backup or update stage is available.
+The pinned BSP provides a U-Boot component, not a complete factory chip image.
+The tool packs it with the retained board DDR and FSBL.
+It preserves ROM, parameters, and factory data.
+
+```sh
+bsp_revision='25f5b88ec4ba34029f964693dc34028b26e6c67c'
+bsp_url='https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp'
+vendor_sha256='7bb1a0310090aac90dcac9a6e792120639039fbdebd4a4789a9770c63df60915'
+curl -fL "$bsp_url/$bsp_revision/rtk-pack/rtk/bpi-m4/"\
+'configs/default/linux/u-boot-bpi-m4.bin' \
+  -o "${spi_work:?}/vendor-uboot.bin" &&
+printf '%s  %s\n' "$vendor_sha256" "$spi_work/vendor-uboot.bin" |
+  sha256sum --check --strict
+```
+
+Require `vendor-uboot.bin: OK`.
+The component is 551,808 bytes, U-Boot 2015.07, March 2019.
+
+```sh
+"$spi_tool" --original "${spi_work:?}/vendor-uboot.bin" \
+  --original-sha256 "$vendor_sha256" \
+  restore-original "$spi_ram" "$spi_work/vendor-restore" "$spi_mtd"
+```
+
+Require complete 16 MiB verification.
+Use the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD image for a vendor boot test.
+The complete chip hash depends on retained board data.
+
+To test two writes, keep the Linux session running. Restore the vendor loader,
+then program BOPOHA SPI in a new directory. Do not reboot between writes.
+
+## Reuse a known original without a duplicate backup
+
+Supply a trusted complete 16 MiB image with `--original FILE` and
+`--original-sha256 HASH` before `flash` or `prepare`.
+The file must match both complete chip reads.
+The stage then stores `ORIGINAL_REF` instead of a new `ORIGINAL.BIN`.
+Keep that file at its recorded absolute path. Apply and rollback verify it again.
+A vendor component hash cannot identify the complete chip.
+
+## Errors and first boot
+
+Keep power on during programming and restoration.
+On write/readback failure, the tool attempts to restore the pre-update image.
+Exit 2 means restoration was verified. Exit 3 means restoration failed.
+For exit 3, use the generated [recovery instructions](RECOVERY.md).
+Signals are deferred during programming. Power loss can interrupt the write.
+
+After verification, shut down Linux. Select the SD image for the installed SPI.
+Manually disconnect and reconnect power with UART attached.
+Confirm the U-Boot banner, RAM size, kernel version, and SD root.
+Keep the original SD card and private backup until both boot paths work.

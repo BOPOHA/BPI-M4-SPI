@@ -1,6 +1,6 @@
 %global debug_package %{nil}
 %global _build_id_links none
-# Older Ubuntu/Armbian libarchive can unpack gzip RPM payloads.
+# Use gzip payloads for Ubuntu and Armbian extraction with libarchive.
 %global _binary_payload w9.gzdio
 %global _buildshell /bin/bash
 %global uboot_commit ee1b3477e3af6af1ae9b8f98bc84d2cc6f32a3a6
@@ -14,8 +14,8 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 8.git%{source_revision}%{?dist}
-Summary: Original Banana Pi M4 SPI boot firmware for both RAM variants
+Release: 9.git%{source_revision}%{?dist}
+Summary: BOPOHA BPI-M4 SPI boot firmware for both RAM sizes
 License: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND LZMA-SDK-9.22 AND (GPL-2.0-or-later WITH eCos-exception-2.0) AND LicenseRef-Realtek-Firmware
 URL: https://github.com/%{build_repo}
 Source0: https://codeload.github.com/u-boot/u-boot/tar.gz/%{uboot_commit}#/u-boot-%{uboot_commit}.tar.gz
@@ -257,19 +257,10 @@ printf 'PASS: both RAM variants; ELF/mailbox/boot contract; DDR/FSBL; 12 SHA, 8 
 %license bpi-m4-spi/LICENSE.md U-Boot-NOTICES
 %license Licenses/README Licenses/Exceptions Licenses/gpl-2.0.txt Licenses/lgpl-2.1.txt
 %license Licenses/bsd-2-clause.txt Licenses/bsd-3-clause.txt Licenses/eCos-2.0.txt
-%doc bpi-m4-spi/README.md bpi-m4-spi/docs/SPI-INSTALL.md bpi-m4-spi/docs/PROVENANCE.md
+%doc bpi-m4-spi/README.md bpi-m4-spi/docs
 %{_prefix}/lib/bpi-m4/spi
 
 %changelog
-* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-8
-- Restore the required SPI probe cold-SD initializer and its MMIO fault tests.
-
-* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-7
-- Use BPI-M4 board identifiers and remove references to development repositories.
-
-* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-6
-- Package U-Boot component licenses and copyright notices with accurate metadata.
-
-* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-1
-- Build both RAM variants natively in COPR; consolidate packing and checks.
-- Show repository/revision in the banner; build Go update tools independently.
+* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-9
+- Include SPI installation, vendor restoration, Armbian, and UART recovery guides.
+- Include instruction transcripts and SVG animations.
