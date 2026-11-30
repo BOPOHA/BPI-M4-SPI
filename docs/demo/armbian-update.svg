@@ -28,20 +28,20 @@ text {font:16px 'DejaVu Sans Mono',ui-monospace,monospace;fill:#d5dfe8}
 <text class="text" x="24" y="149" xml:space="preserve">spi_work=&quot;$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)&quot;</text>
 <text class="text" x="24" y="172" xml:space="preserve">copr_url=&#x27;https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4&#x27;</text>
 <text class="text" x="24" y="195" xml:space="preserve">copr_arch=&quot;$copr_url/fedora-45-aarch64&quot;</text>
-<text class="text" x="24" y="218" xml:space="preserve">curl -fL &quot;$copr_arch/11411650-bpi-m4-spi-tools/&quot;\</text>
-<text class="text" x="24" y="241" xml:space="preserve">&#x27;bpi-m4-spi-tools-2.0-1.gitab3cb3795b04.fc45.aarch64.rpm&#x27; \</text>
+<text class="text" x="24" y="218" xml:space="preserve">curl -fL &quot;$copr_arch/11411851-bpi-m4-spi-tools/&quot;\</text>
+<text class="text" x="24" y="241" xml:space="preserve">&#x27;bpi-m4-spi-tools-2.0-2.gitb53c82f62a42.fc45.aarch64.rpm&#x27; \</text>
 <text class="text" x="24" y="264" xml:space="preserve">  -o &quot;${spi_work:?}/tools.rpm&quot; &amp;&amp;</text>
 <text class="text" x="24" y="287" xml:space="preserve">printf &#x27;%s  %s\n&#x27; \</text>
-<text class="text" x="24" y="310" xml:space="preserve">  4f116ca495fff27d1e389c12f1832ca12c26aed810040217435751ebe132894c \</text>
+<text class="text" x="24" y="310" xml:space="preserve">  02c661463daebd5b000dd51d5afab5146564699ea99ed9460b5462b9f6182a56 \</text>
 <text class="text" x="24" y="333" xml:space="preserve">  &quot;$spi_work/tools.rpm&quot; | sha256sum --check --strict</text>
 <text class="text" x="24" y="356" xml:space="preserve"></text>
 <text class="note" x="24" y="379" xml:space="preserve"># Require tools.rpm: OK. The executable was built in COPR.</text>
 <text class="note" x="24" y="402" xml:space="preserve"># The installed vendor SPI is read from the chip. No vendor download is needed first.</text></g>
-<g id="frame-1" class="frame" style="animation-delay:10s"><text class="phase" x="1116" y="29" text-anchor="end">2/6 Download firmware and extract both RPMs</text><text class="text" x="24" y="80" xml:space="preserve">curl -fL &quot;$copr_arch/11408134-bpi-m4-spi/&quot;\</text>
-<text class="text" x="24" y="103" xml:space="preserve">&#x27;bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64.rpm&#x27; \</text>
+<g id="frame-1" class="frame" style="animation-delay:10s"><text class="phase" x="1116" y="29" text-anchor="end">2/6 Download firmware and extract both RPMs</text><text class="text" x="24" y="80" xml:space="preserve">curl -fL &quot;$copr_arch/11411852-bpi-m4-spi/&quot;\</text>
+<text class="text" x="24" y="103" xml:space="preserve">&#x27;bpi-m4-spi-2027.01~rc3-9.gitb825bc84766d.fc45.aarch64.rpm&#x27; \</text>
 <text class="text" x="24" y="126" xml:space="preserve">  -o &quot;${spi_work:?}/firmware.rpm&quot; &amp;&amp;</text>
 <text class="text" x="24" y="149" xml:space="preserve">printf &#x27;%s  %s\n&#x27; \</text>
-<text class="text" x="24" y="172" xml:space="preserve">  54a1bf5b047d62beb82a9bcc7b2e6155b331ead82b58ddbd9949c789a656b27d \</text>
+<text class="text" x="24" y="172" xml:space="preserve">  7f68f2639d3ffb166238bfaabd849dc56b83cfdf6b15006cb56b47b42a68a641 \</text>
 <text class="text" x="24" y="195" xml:space="preserve">  &quot;$spi_work/firmware.rpm&quot; | sha256sum --check --strict</text>
 <text class="text" x="24" y="218" xml:space="preserve"></text>
 <text class="text" x="24" y="241" xml:space="preserve">spi_root=&quot;${spi_work:?}/root&quot;</text>
