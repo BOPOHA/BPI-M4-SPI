@@ -49,7 +49,7 @@ The firmware RPM provides `/usr/lib/bpi-m4/spi`:
 | `{1,2}GB/header-key.bin` | 16-byte AES format-decoding key for the existing encrypted 96-byte header; not a board OTP key. |
 | `{1,2}GB/uboot.config` | The built RAM variant's exact U-Boot configuration. |
 | `{1,2}GB/build-info` | `repository`, `revision`, `copr`, upstream `uboot`/`bsp` commits and `ram_gib`. |
-| `{1,2}GB/layout.json` | Component names, byte offsets, sizes and SHA256s; records that physical write qualification is pending. |
+| `{1,2}GB/layout.json` | Component names, byte offsets, sizes and SHA256s; retains a conservative hardware-validation marker until the full qualification matrix passes. |
 | `{1,2}GB/SHA256SUMS` | Standard checksums relative to each variant directory. |
 | `SPICRC.BIN` | 88-byte AArch64 RAM CRC helper for manual UART recovery. |
 | `handoff-template.bin` | 76-byte RAM handoff template; the tools fill the actual captured vendor writer's length. |
@@ -77,13 +77,17 @@ entry/mailbox/configuration, DDR/FSBL preservation and vendor binder, plus
 runtime dependencies of the separately packaged static Go updater.
 
 [Native firmware build 11408134](https://copr.fedorainfracloud.org/coprs/build/11408134)
-passed both RAM variants and all required checks. Read-only hardware
-preparation used predecessor firmware build 11408014 and tools build 11408029:
-two complete NOR reads matched and a validated private target was created.
-SD root and RW eMMC mount were preserved. The current builds and exact artifact hashes are recorded in the
+passed both RAM variants and all required checks. On 2026-11-30 the user
+prepared this firmware with tools build 11408141, using two matching complete
+NOR captures, then manually updated the 2 GiB development board through Linux
+MTD. The updater rewrote 72 differing 4 KiB blocks and verified the complete
+16 MiB target byte for byte. SD root, RW eMMC, four CPUs, Ethernet/SSH and
+restricted MTD permissions remained intact before reboot. Exact artifact hashes
+and the hardware record are in the
 [tools qualification guide](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/SPI-INSTALL.md#qualification-record).
-Ubuntu/Armbian 5.9 execution, physical erase/program, restoration, cold boots
-and the new banner on UART remain pending.
+Cold boot and the new banner on UART remain pending. Ubuntu/Armbian 5.9,
+physical fault handling, original restoration and recovery remain unqualified.
+One successful update does not complete the hardware qualification matrix.
 
 SD boot behavior, Server/Media handoff, four-core entry and RAM fixups are
 preserved. CPU0 enters at `0x100000`; FSBL secondary entry is `0x30000`,
