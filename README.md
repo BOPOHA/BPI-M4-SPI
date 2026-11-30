@@ -8,6 +8,9 @@ Go/Bash code, tests, SPEC, Makefile and COPR build. Installing either RPM only
 places files on disk; the user performs privileged/physical operations manually.
 See [installation and qualification](docs/SPI-INSTALL.md).
 
+`make clean` removes generated `cache/`, `work/`, `out/` and Python bytecode
+caches in `tests/`. Personal configuration and local settings are preserved.
+
 ## Build with COPR
 
 The user needs Git, Make and an already configured `copr-cli`:
