@@ -40,7 +40,7 @@ U-Boot 2027.01-rc3 (...) BOPOHA/BPI-M4-SPI <12-character revision> (COPR vorona/
 
 ## Firmware files
 
-The firmware/tools interface remains compatible with the qualified RPMs.
+The firmware/tools interface remains compatible with the previously tested RPMs.
 The firmware RPM provides `/usr/lib/bpi-m4/spi`:
 
 | File | Contract |
@@ -70,15 +70,14 @@ owns preparation, programming, rollback and recovery commands.
 
 ## Checks and current status
 
-`make test` runs three board clock/SD/boot regressions; local test dependencies
+`make test` runs four board clock/SD/boot regressions; local test dependencies
 are GCC and Python 3. COPR additionally checks both firmware variants' ELF,
 entry/mailbox/configuration, DDR/FSBL preservation and vendor binder, plus
 12 SHA, 8 AES and 3 RSA references. Python/OpenSSL used for builds are not
 runtime dependencies of the separately packaged static Go updater.
 
 [Native firmware build 11408089](https://copr.fedorainfracloud.org/coprs/build/11408089)
-passed both RAM variants and all required checks. That build ran four board
-tests, including one for the now-removed unused SD routine. Read-only hardware
+passed both RAM variants and all required checks. Read-only hardware
 preparation used predecessor firmware build 11408014 and tools build 11408029:
 two complete NOR reads matched and a validated private target was created.
 SD root and RW eMMC mount were preserved. The repository migration builds and
@@ -95,8 +94,7 @@ Media validates reservations and publishes `bananapi,spi-media-handoff = "v1"`.
 SPI loads generic SD extlinux bundles with PARTUUID/CID bounds, so kernel
 updates do not require a SPI rebuild. The COPR repository's
 [`bpi-m4-bootctl`](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/scripts/bpi-m4-bootctl)
-owns the generated extlinux entries and Server/Media arguments; this repository
-keeps no separate configuration example. SD writes and persistent U-Boot
+owns the generated extlinux entries and Server/Media arguments. SD writes and persistent U-Boot
 environment writes remain disabled. Physical power cycling is the supported
 mode switch.
 

@@ -31,8 +31,10 @@ and retained files. The standalone SPI build does not need a separate BSP checko
 pen from the BSP's `start.S`, retaining David Feng's 2013 copyright alongside
 Realtek attribution. The combined files use GPL-2.0-only; the original BSP
 `start.S` is GPL-2.0-or-later. The target uses the retained `sd.c`, `cpus.c` and
-mailbox patch. SD clock initialization runs through `sd.c`'s `legacy_init()`;
-the previously unused `bpi_spi_sd_init()` implementation and its test were removed.
+mailbox patch. The SPI SD probe calls `sd-init.c`'s `bpi_spi_sd_init()` before
+`sd.c`'s `legacy_init()` handoff checks. Both initialization paths retain
+their MMIO fault tests. The cold initializer adapts `rtk_sdmmc_init()` from
+the pinned BSP and retains its Realtek attribution/GPL-2.0-only notice.
 
 ## U-Boot library notices
 

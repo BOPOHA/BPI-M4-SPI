@@ -14,7 +14,7 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 7.git%{source_revision}%{?dist}
+Release: 8.git%{source_revision}%{?dist}
 Summary: Original Banana Pi M4 SPI boot firmware for both RAM variants
 License: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND LZMA-SDK-9.22 AND (GPL-2.0-or-later WITH eCos-exception-2.0) AND LicenseRef-Realtek-Firmware
 URL: https://github.com/%{build_repo}
@@ -60,15 +60,15 @@ tar -xf %{SOURCE1} -C vendor --strip-components=4 --wildcards \
     'BPI-M4-bsp-%{bsp_commit}/u-boot-rtk/examples/flash_writer_vm/*'
 %autopatch -p1
 # Retain actual component copyrights, not just generic license templates.
-# Zlib's complete notice is before its first include in this pinned header.
+# Copy leading comments before the first preprocessor directive.
 : >U-Boot-NOTICES
 for file in cmd/elf.c lib/elf.c lib/sha1.c lib/hashtable.c lib/lz4.c lib/lz4_wrapper.c \
     lib/crc32.c include/u-boot/zlib.h common/xyzModem.c lib/crc16-ccitt.c \
     lib/lzma/LzmaDec.c lib/lzma/LzmaDec.h lib/lzma/7zTypes.h; do
     printf '\n--- %%s ---\n' "$file" >>U-Boot-NOTICES
-    sed -n '1,/^#include/{ /^#include/!p; }' "$file" >>U-Boot-NOTICES
+    sed -n '1,/^[[:space:]]*#/{ /^[[:space:]]*#/!p; }' "$file" >>U-Boot-NOTICES
 done
-for file in Kconfig Makefile board.c spi-boot.c lowlevel.S secondary.S; do
+for file in Kconfig Makefile board.c spi-boot.c lowlevel.S sd-init.c secondary.S; do
     install -Dpm0644 "bpi-m4-spi/src/spi/$file" "board/bananapi/bpi-m4/$file"
 done
 for file in sd.c cpus.c; do
@@ -261,12 +261,14 @@ printf 'PASS: both RAM variants; ELF/mailbox/boot contract; DDR/FSBL; 12 SHA, 8 
 %{_prefix}/lib/bpi-m4/spi
 
 %changelog
+* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-8
+- Restore the required SPI probe cold-SD initializer and its MMIO fault tests.
+
 * Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-7
 - Use BPI-M4 board identifiers and remove references to development repositories.
 
 * Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-6
 - Package U-Boot component licenses and copyright notices with accurate metadata.
-- Remove unused SD initialization and its test; retain the active SD/boot checks.
 
 * Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-1
 - Build both RAM variants natively in COPR; consolidate packing and checks.
