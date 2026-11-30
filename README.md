@@ -70,17 +70,19 @@ owns preparation, programming, rollback and recovery commands.
 
 ## Checks and current status
 
-`make test` runs four board clock/SD/boot regressions; local test dependencies
+`make test` runs three board clock/SD/boot regressions; local test dependencies
 are GCC and Python 3. COPR additionally checks both firmware variants' ELF,
 entry/mailbox/configuration, DDR/FSBL preservation and vendor binder, plus
 12 SHA, 8 AES and 3 RSA references. Python/OpenSSL used for builds are not
 runtime dependencies of the separately packaged static Go updater.
 
 [Native firmware build 11408089](https://copr.fedorainfracloud.org/coprs/build/11408089)
-passed both RAM variants and all required checks. Installed-package read-only
-preparation passed two complete matching NOR reads and created a validated
-private target. SD root and RW eMMC mount were preserved. The repository
-migration builds and exact artifact hashes are recorded in the
+passed both RAM variants and all required checks. That build ran four board
+tests, including one for the now-removed unused SD routine. Read-only hardware
+preparation used predecessor firmware build 11408014 and tools build 11408029:
+two complete NOR reads matched and a validated private target was created.
+SD root and RW eMMC mount were preserved. The repository migration builds and
+exact artifact hashes are recorded in the
 [tools qualification guide](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/SPI-INSTALL.md#qualification-record).
 Ubuntu/Armbian 5.9 execution, physical erase/program, restoration, cold boots
 and the new banner on UART remain pending.
@@ -91,7 +93,10 @@ using the verified waiting loop and 32-bit mailbox at `0x98007f30`. The matching
 kernel entry shim handles EL3-to-EL2 startup. Server requires idle ACPU/RPC;
 Media validates reservations and publishes `bananapi,spi-media-handoff = "v1"`.
 SPI loads generic SD extlinux bundles with PARTUUID/CID bounds, so kernel
-updates do not require a SPI rebuild. SD writes and persistent U-Boot
+updates do not require a SPI rebuild. The COPR repository's
+[`bpi-m4-bootctl`](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/scripts/bpi-m4-bootctl)
+owns the generated extlinux entries and Server/Media arguments; this repository
+keeps no separate configuration example. SD writes and persistent U-Boot
 environment writes remain disabled. Physical power cycling is the supported
 mode switch.
 
@@ -101,4 +106,6 @@ separate controller at `0x98012000`, retain SD recovery, pass storage-specific
 CID/root arguments and preserve the existing kernel entry/Media contracts.
 
 Source attribution and retained firmware terms are in
-[PROVENANCE.md](docs/PROVENANCE.md) and [LICENSE.md](LICENSE.md).
+[PROVENANCE.md](docs/PROVENANCE.md) and [LICENSE.md](LICENSE.md). The RPM includes
+U-Boot library licenses/copyrights; separate redistribution permission for the
+vendor ROM/FSBL blobs remains unresolved.

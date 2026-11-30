@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* RTD1395 ACTLR access setup adapted from the pinned Realtek start.S.
+/* Copyright (C) 2013 David Feng <fenghua@phytium.com.cn>.
+ * RTD1395 ACTLR access setup adapted from the pinned Realtek start.S.
  * Copyright (C) 2015 Realtek. DDR remains owned by the retained FSBL.
  * Upstream start.S supplies vectors, timer frequency and SMPEN setup.
  */

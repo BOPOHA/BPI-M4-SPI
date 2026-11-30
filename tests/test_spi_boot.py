@@ -1,4 +1,4 @@
-"""Exercise SPI cold initialization and generic SD selection with MMIO faults."""
+"""Exercise generic SD selection and Server/Media boot with MMIO faults."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -17,56 +17,6 @@ def compile_run(source):
 
 
 class SpiBootTests(unittest.TestCase):
-    def test_cold_sd_init_refuses_active_dma_and_detects_failed_writes(self):
-        source = (ROOT / 'src/spi/sd-init.c').read_text()
-        function = source[source.index('int bpi_spi_sd_init'):]
-        function = function.replace('asm volatile("dsb sy" ::: "memory");', 'barrier();')
-        compile_run(r'''
-#include <assert.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-#include <errno.h>
-#define __iomem
-static uint32_t regs[0x50000 / 4];
-static unsigned writes, barriers, fault;
-static uint32_t readl(void *p) {
-    uintptr_t offset = (uintptr_t)p - 0x98000000;
-    assert(offset < sizeof(regs) && !(offset % 4));
-    return regs[offset / 4];
-}
-static void writel(uint32_t v, void *p) {
-    uintptr_t offset = (uintptr_t)p - 0x98000000;
-    assert(offset < sizeof(regs) && !(offset % 4));
-    writes++;
-    if (!(fault && offset == 0x1e8)) regs[offset / 4] = v;
-}
-static void udelay(unsigned n) { assert(n <= 2000); }
-static void barrier(void) { barriers++; }
-''' + function + r'''
-int main(void) {
-    void *sd = (void *)0x98010400;
-    regs[(0x10400 + 0xc) / 4] = 1;
-    assert(bpi_spi_sd_init(sd) == -EBUSY && !writes);
-    regs[(0x10400 + 0xc) / 4] = 0;
-    regs[4 / 4] = 0x10000001;
-    regs[12 / 4] = 0x40000001;
-    regs[0x7100 / 4] = 0x12345678;
-    assert(!bpi_spi_sd_init(sd));
-    assert(writes && barriers == 2);
-    assert(regs[4 / 4] == (0x10000001 | (1U << 10)));
-    assert(regs[12 / 4] == (0x40000001 | (1U << 25) | (1U << 31)));
-    assert(regs[0x7100 / 4] == 0x12345678);
-    assert(regs[0x4e008 / 4] == 0x24a92000);
-    assert(regs[0x4e00c / 4] == 1);
-    assert(!(regs[(0x10400 + 0x78) / 4] & 0x70000));
-    assert(regs[(0x10400 + 0x74) / 4] == 0);
-    fault = 1; regs[0x1e8 / 4] = 0;
-    assert(bpi_spi_sd_init(sd) == -EIO);
-    return 0;
-}
-''')
-
     def test_generic_boot_uses_detected_partition_and_card_limits(self):
         source = (ROOT / 'src/spi/spi-boot.c').read_text()
         functions = source[source.index('static u8 card_mac'):source.index('U_BOOT_CMD(')]

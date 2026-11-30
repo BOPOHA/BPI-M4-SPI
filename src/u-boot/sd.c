@@ -16,9 +16,6 @@
 #include <asm/unaligned.h>
 #include <time.h>
 #include <dm/device_compat.h>
-#ifdef CONFIG_BPI_M4_SPI
-int bpi_spi_sd_init(void __iomem *regs);
-#endif
 #define DMA1 0x004
 #define DMA2 0x008
 #define DMA3 0x00c

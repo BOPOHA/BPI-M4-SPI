@@ -1,6 +1,9 @@
 # Source provenance and licenses
 
-Extracted from [BPI-M4-fc at ab5375ceb78cdb83a8fc3d87257f866a81a5d35d](https://github.com/BOPOHA/BPI-M4-fc/blob/ab5375ceb78cdb83a8fc3d87257f866a81a5d35d).
+Extracted from the user's retained BPI-M4-fc checkout at
+`ab5375ceb78cdb83a8fc3d87257f866a81a5d35d`. That historical repository is no
+longer available on GitHub; the retained sources below are included here,
+and builds depend only on the official archives pinned in the SPEC.
 Imported copyright and GPL notices remain in source files; see [LICENSE.md](../LICENSE.md).
 
 ## U-Boot adaptations
@@ -24,9 +27,31 @@ Reference SHA-256:
 These references document attribution; builds use the prepared upstream sources
 and retained files. The standalone SPI build does not need a separate BSP checkout.
 
-`src/spi/sd-init.c` adapts cold SD initialization from the same RTD1395 driver;
-`src/spi/lowlevel.S` adapts ACTLR/GIC entry setup from the same Realtek `start.S`.
-Their Realtek attribution and GPL-2.0-only notices are retained. The SPI target uses the retained `sd.c`, `cpus.c` and mailbox patch.
+`src/spi/lowlevel.S` and `secondary.S` adapt ACTLR/GIC entry and the holding
+pen from the BSP's `start.S`, retaining David Feng's 2013 copyright alongside
+Realtek attribution. The combined files use GPL-2.0-only; the original BSP
+`start.S` is GPL-2.0-or-later. The target uses the retained `sd.c`, `cpus.c` and
+mailbox patch. SD clock initialization runs through `sd.c`'s `legacy_init()`;
+the previously unused `bpi_spi_sd_init()` implementation and its test were removed.
+
+## U-Boot library notices
+
+The pinned native target compiles LGPL-2.1-only SHA-1 (`lib/sha1.c`) and
+LGPL-2.1-or-later hash tables (`lib/hashtable.c`), BSD-2-Clause ELF support
+(`cmd/elf.c`, `lib/elf.c`), Zlib CRC32/decompression, eCos-2.0 X/YMODEM and
+CRC16-CCITT, and Igor Pavlov's LZMA SDK decoder/public-domain notices.
+LZ4's dual licenses are selected as BSD-2-Clause (`lib/lz4.c`) and
+BSD-3-Clause (`lib/lz4_wrapper.c`); libfdt's dual license is selected as
+GPL-2.0-or-later. The SPEC records these component terms in the RPM License
+field and extracts their original copyright headers into `U-Boot-NOTICES`.
+It packages upstream GPL/LGPL/BSD/eCos texts and U-Boot's standalone exception.
+The eCos-2.0 terms use the modern SPDX expression
+`GPL-2.0-or-later WITH eCos-exception-2.0` in RPM metadata; the LZMA notice
+retains the upstream `LZMA-SDK-9.22` identifier.
+The source RPM contains the complete upstream archives and the exact local
+port/patches so these sources and build instructions remain available.
+
+## Firmware packing
 
 `src/spi/spi-tools.c` implements the pinned packaging format using current
 OpenSSL APIs. The mode-97 key derivation was reconstructed from the BSP's native
@@ -49,7 +74,12 @@ Archives and private chip dumps are not tracked.
 
 `src/spi/ram-crc32.S` and `ram-handoff.S` are imported unchanged from the frozen
 BPI-M4-fc revision cited above (`src/diagnostics/spi-ram-{crc32,handoff}.S`).
-They retain GPL-2.0-or-later notices. The handoff size is filled from the
+They retain GPL-2.0-or-later notices. Their SHA-256 values match that frozen
+checkout: CRC helper source
+`e649593893f4a63412bcf47e67ce0513d6bfbac8d862a0314465bcb9d104eff1`;
+handoff source
+`f0669999be1936137530b81502057f0f4798ab664d8027e473e6af2ada72c021`.
+The handoff size is filled from the
 actual original loader captured during preparation, not an SDK build.
 The vendor loader/captured factory data stays in the user's private stage.
 

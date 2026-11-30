@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* Copied to 0x30000 before releasing CPUs 1-3. The retained FSBL branches
+/* Copyright (C) 2013 David Feng <fenghua@phytium.com.cn>.
+ * Copied to 0x30000 before releasing CPUs 1-3. The retained FSBL branches
  * there even though it loads the SPI U-Boot at 0x100000. Keep this loop
  * outside Linux's RAM bank; no stack, external calls or relocated pointers.
  * Linux's RTD1395 entry handles the EL3 -> EL2 transition.

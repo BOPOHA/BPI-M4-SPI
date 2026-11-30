@@ -14,9 +14,9 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 5.git%{source_revision}%{?dist}
+Release: 6.git%{source_revision}%{?dist}
 Summary: Original Banana Pi M4 SPI boot firmware for both RAM variants
-License: GPL-2.0-only AND GPL-2.0-or-later AND LicenseRef-Realtek-Firmware
+License: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND LZMA-SDK-9.22 AND (GPL-2.0-or-later WITH eCos-exception-2.0) AND LicenseRef-Realtek-Firmware
 URL: https://github.com/%{build_repo}
 Source0: https://codeload.github.com/u-boot/u-boot/tar.gz/%{uboot_commit}#/u-boot-%{uboot_commit}.tar.gz
 Source1: https://codeload.github.com/BPI-SINOVOIP/BPI-M4-bsp/tar.gz/%{bsp_commit}#/bpi-m4-bsp-%{bsp_commit}.tar.gz
@@ -59,7 +59,16 @@ mkdir vendor
 tar -xf %{SOURCE1} -C vendor --strip-components=4 --wildcards \
     'BPI-M4-bsp-%{bsp_commit}/u-boot-rtk/examples/flash_writer_vm/*'
 %autopatch -p1
-for file in Kconfig Makefile board.c spi-boot.c lowlevel.S sd-init.c secondary.S; do
+# Retain actual component copyrights, not just generic license templates.
+# Zlib's complete notice is before its first include in this pinned header.
+: >U-Boot-NOTICES
+for file in cmd/elf.c lib/elf.c lib/sha1.c lib/hashtable.c lib/lz4.c lib/lz4_wrapper.c \
+    lib/crc32.c include/u-boot/zlib.h common/xyzModem.c lib/crc16-ccitt.c \
+    lib/lzma/LzmaDec.c lib/lzma/LzmaDec.h lib/lzma/7zTypes.h; do
+    printf '\n--- %%s ---\n' "$file" >>U-Boot-NOTICES
+    sed -n '1,/^#include/{ /^#include/!p; }' "$file" >>U-Boot-NOTICES
+done
+for file in Kconfig Makefile board.c spi-boot.c lowlevel.S secondary.S; do
     install -Dpm0644 "bpi-m4-spi/src/spi/$file" "board/bananapi/bpi-m4-fc/$file"
 done
 for file in sd.c cpus.c; do
@@ -246,11 +255,17 @@ done
 printf 'PASS: both RAM variants; ELF/mailbox/boot contract; DDR/FSBL; 12 SHA, 8 AES, 3 RSA references.\n'
 
 %files
-%license bpi-m4-spi/LICENSE.md bpi-m4-spi/licenses/GPL-2.0.txt Licenses/README
+%license bpi-m4-spi/LICENSE.md U-Boot-NOTICES
+%license Licenses/README Licenses/Exceptions Licenses/gpl-2.0.txt Licenses/lgpl-2.1.txt
+%license Licenses/bsd-2-clause.txt Licenses/bsd-3-clause.txt Licenses/eCos-2.0.txt
 %doc bpi-m4-spi/README.md bpi-m4-spi/docs/SPI-INSTALL.md bpi-m4-spi/docs/PROVENANCE.md
 %{_prefix}/lib/bpi-m4/spi
 
 %changelog
+* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-6
+- Package U-Boot component licenses and copyright notices with accurate metadata.
+- Remove unused SD initialization and its test; retain the active SD/boot checks.
+
 * Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-1
 - Build both RAM variants natively in COPR; consolidate packing and checks.
 - Show repository/revision in the banner; build Go update tools independently.
