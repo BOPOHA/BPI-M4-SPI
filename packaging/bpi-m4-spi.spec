@@ -14,7 +14,7 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 4.git%{source_revision}%{?dist}
+Release: 5.git%{source_revision}%{?dist}
 Summary: Original Banana Pi M4 SPI boot firmware for both RAM variants
 License: GPL-2.0-only AND GPL-2.0-or-later AND LicenseRef-Realtek-Firmware
 URL: https://github.com/%{build_repo}
@@ -147,7 +147,7 @@ install -pm0644 firmware/{SPICRC.BIN,handoff-template.bin} "%{buildroot}%{_prefi
 %check
 set -euo pipefail
 export LC_ALL=C PYTHONDONTWRITEBYTECODE=1
-(cd bpi-m4-spi; make test-firmware)
+(cd bpi-m4-spi; make test)
 test "$(stat -c %%s firmware/SPICRC.BIN)" = 88
 test "$(stat -c %%s firmware/handoff-template.bin)" = 76
 for ram in 1 2; do

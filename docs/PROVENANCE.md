@@ -53,18 +53,9 @@ They retain GPL-2.0-or-later notices. The handoff size is filled from the
 actual original loader captured during preparation, not an SDK build.
 The vendor loader/captured factory data stays in the user's private stage.
 
-Linux capture/program operations delegate to the board's native distribution
-`mtd-utils`: `mtd_debug` for readback and `flashcp -p` for differing-block
-programming. The repository no longer ships a custom MTD C flasher. The
-original kernel's `rtk_sfc.c` mapping must still be checked before hardware
-tests: it can register a whole chip or cmdline-selected partitions. The build's
-header key is derived from the pinned BSP's existing mode-97 inputs; it is a
-format-decoding input, not a board OTP key or secure boot authentication.
-
-`cmd/bpi-m4-spi-image/main.go` prepares only regular files using Go's standard
-AES, SHA256 and CRC32 implementations. The independent `bpi-m4-spi-tools` RPM
-builds it with `CGO_ENABLED=0`, following the portable Go build pattern in
-[hamsterd](https://github.com/BOPOHA/hamsterd). It has no OpenSSL or glibc runtime
-dependency and includes the Go standard library's BSD-3-Clause notice.
-OpenSSL remains a native firmware build dependency for vendor packing and
-reference checks; neither RPM ships OpenSSL libraries or a relink object.
+Linux capture/program and regular-file preparation live in the separate
+[BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) repository.
+They delegate MTD operations to the distribution's `mtd-utils`; this firmware
+repository ships no runtime updater or kernel MTD driver. The header key is
+derived from the pinned BSP's existing mode-97 inputs for format decoding;
+it is not a board OTP key or secure-boot authentication input.
