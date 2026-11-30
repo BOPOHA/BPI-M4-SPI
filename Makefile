@@ -12,8 +12,11 @@ help:
 	@echo 'make configure; make build [PACKAGE=bpi-m4-spi|bpi-m4-spi-tools]; make test'
 	@echo 'Native COPR: firmware (both RAM variants) and independent static Go tools.'
 configure:
-	@set -eu; for package in $(PACKAGES); do \
-	  "$(COPR_CLI)" add-package-scm --clone-url https://github.com/BOPOHA/BPI-M4-SPI.git \
+	@set -eu; registered=$$("$(COPR_CLI)" list-package-names "$(PROJECT)"); \
+	for package in $(PACKAGES); do \
+	  action=add-package-scm; \
+	  if printf '%s\n' "$$registered" | grep -Fxq "$$package"; then action=edit-package-scm; fi; \
+	  "$(COPR_CLI)" "$$action" --clone-url https://github.com/BOPOHA/BPI-M4-SPI.git \
 	    --commit main --spec "packaging/$$package.spec" --method make_srpm \
 	    --name "$$package" --webhook-rebuild off "$(PROJECT)"; \
 	done
