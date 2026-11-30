@@ -85,9 +85,13 @@ MTD. The updater rewrote 72 differing 4 KiB blocks and verified the complete
 restricted MTD permissions remained intact before reboot. Exact artifact hashes
 and the hardware record are in the
 [tools qualification guide](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/SPI-INSTALL.md#qualification-record).
-Cold boot and the new banner on UART remain pending. Ubuntu/Armbian 5.9,
-physical fault handling, original restoration and recovery remain unqualified.
-One successful update does not complete the hardware qualification matrix.
+The subsequent UART-observed power cycle booted Media r14 with the expected
+repository/revision banner and 2 GiB DRAM. Two complete post-boot NOR captures
+matched the target; SD/eMMC RW, eMMC persistence, four CPUs and Ethernet/SSH
+passed again. Server cold boot with this loader, Ubuntu/Armbian 5.9, 1 GiB
+hardware, physical fault handling, original restoration and recovery remain
+unqualified. HDMI/audio playback was not retested. One successful update and
+Media cold boot do not complete the hardware qualification matrix.
 
 SD boot behavior, Server/Media handoff, four-core entry and RAM fixups are
 preserved. CPU0 enters at `0x100000`; FSBL secondary entry is `0x30000`,
