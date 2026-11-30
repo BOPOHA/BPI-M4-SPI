@@ -62,15 +62,20 @@ The tools build runs the 13 image/update regressions and Go vet; the firmware
 build runs the four board regressions plus ELF, mailbox, DDR/FSBL and packing
 checks for both variants.
 
-Local refactor regressions: **17 passed**. Firmware source RPM preparation passed;
-local synthetic packing checks match the vendor header/full-region reference
-for both RAM variants. Native firmware and full reference checks run in
-[COPR builds](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/);
-use a successful build and inspect its logs before installation.
-Current Linux r14 read-only NOR qualification passed; this refactored RPM has
-not been flashed. Erase/write, failure recovery, installation/rollback cold
-boots and the new banner on UART remain pending. See the installation guide
-for the exact hardware evidence and acceptance sequence.
+Local refactor checks passed **17 regressions and Go vet**. Native COPR builds
+passed: [firmware 11408014](https://copr.fedorainfracloud.org/coprs/build/11408014)
+(both RAM variants, four board regressions and all vendor references) and
+[tools 11408029](https://copr.fedorainfracloud.org/coprs/build/11408029)
+(13 regressions, Go vet and static AArch64 checks). Downloaded RPMs and unpacked
+manifests verified; exact artifact URLs/hashes are in the installation guide.
+
+The packaged Go program also passed board tests on synthetic regular files
+using both actual firmware variants, including DDR mismatch rejection.
+Physical Linux r14 NOR read qualification passed previously; installed-package
+preparation still needs the manually installed native utilities. These RPMs
+have not been flashed. Ubuntu/Armbian 5.9 execution, erase/write, restoration,
+cold boots and the new banner on UART remain pending. See the guide's hardware
+evidence and acceptance sequence.
 
 SD boot behavior, Server/Media handoff, four-core entry and RAM fixups are
 preserved. CPU0 enters at `0x100000`; FSBL secondary entry is `0x30000`,

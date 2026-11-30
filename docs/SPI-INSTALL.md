@@ -15,7 +15,7 @@ existing administrator terminal, the user installs prerequisites manually:
 
 ```sh
 apt-get update
-apt-get install curl libarchive-tools mtd-utils
+apt-get install curl libarchive-tools mtd-utils diffutils
 uname -m
 uname -r
 cat /proc/mtd
@@ -33,7 +33,7 @@ Select a successful `fedora-45-aarch64` build from
 [COPR](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/) and its
 binary `bpi-m4-spi-...aarch64.rpm` and `bpi-m4-spi-tools-...aarch64.rpm`,
 not source RPMs. They build independently and may have different source
-revisions. Set the exact URLs/hashes from the reviewed build report:
+revisions. Set the exact URLs/hashes from the [qualification record](#qualification-record):
 
 ```sh
 curl -fL "$firmware_rpm_url" -o bpi-m4-spi.rpm
@@ -336,17 +336,51 @@ or ROM rescue route is required for that failure case.
 
 ## Qualification record
 
-Local refactor checks: 17 regressions passed, including real board callbacks,
-image format/bounds, private recovery extraction, native `mtd-utils` delegation,
-no-op/stale-baseline checks, simulated write/readback faults and restoration.
-The SPEC parses and pinned source archives match their SHA256s. Both RAM
-variants' headers and complete regions match the rebuilt vendor binder in
-local synthetic packing checks. Published COPR builds must pass both native firmware variants and four board
-regressions, ELF/mailbox/configuration checks, DDR/FSBL records and 12 SHA,
-8 AES and 3 RSA reference comparisons. The independent tools build must pass
-13 image/update regressions, Go vet and static-binary checks. Verify the selected
-[COPR build](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/builds/)
-status and logs before installation.
+Verified on 2026-11-30, on the current `main` branch:
+
+| Package | Successful native COPR build | Source revision | RPM |
+| --- | --- | --- | --- |
+| Firmware, both RAM variants | [11408014](https://copr.fedorainfracloud.org/coprs/build/11408014) | `f3d560a1ae34` | `bpi-m4-spi-2027.01~rc3-4.gitf3d560a1ae34.fc45.aarch64` |
+| Independent Go tools | [11408029](https://copr.fedorainfracloud.org/coprs/build/11408029) | `6daa55d55f23` | `bpi-m4-spi-tools-1.0-3.git6daa55d55f23.fc45.aarch64` |
+
+Exact artifacts for the first-install commands above:
+
+```sh
+firmware_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408014-bpi-m4-spi/bpi-m4-spi-2027.01~rc3-4.gitf3d560a1ae34.fc45.aarch64.rpm'
+firmware_sha256=47b635e7501dcdcc00574252925365b52b18ba3f2833d667fccc107ac12b8a6a
+tools_rpm_url='https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11408029-bpi-m4-spi-tools/bpi-m4-spi-tools-1.0-3.git6daa55d55f23.fc45.aarch64.rpm'
+tools_sha256=36b0550946fd484128f07ebb8fcee385ea0958dd37972ec78333a5f6ad19c381
+```
+
+Both downloaded RPM hashes, gzip payloads, unpacked firmware/tool manifests and
+pinned curl entry point passed verification. Both firmware boot regions are
+539,152 bytes. The extracted 2 GiB image contains:
+
+```text
+U-Boot 2027.01-rc3 (Nov 30 2026 - 00:49:05 +0000) BOPOHA/BPI-M4-SPI f3d560a1ae34 (COPR vorona/bpi-m4)
+```
+
+Local checks passed all 17 regressions and Go vet. COPR firmware checks passed
+both native variants, four board regressions, ELF/entry/mailbox/configuration,
+DDR/FSBL preservation, full vendor-binder comparisons, 12 SHA, 8 AES and 3 RSA
+references. The independent tools build passed 13 image/update regressions,
+Go vet and static AArch64 ELF checks on the actual packaged binary. The
+regressions include bounds, protected data, private recovery extraction,
+no-op/stale-baseline behavior, simulated programming/readback faults and
+restoration through the actual Bash loop with fake native utilities.
+
+On the development board's r14 kernel, the unpacked Go binary ran without
+installation or shared libraries. With synthetic complete images derived
+from each actual COPR firmware variant, preparation and `check` passed for
+both RAM variants with the expected `196608 8192` erase span. Outputs were
+16,777,216 bytes each with mode 0600. The target hashes/CRCs matched host
+references: 1 GiB `5f0cd5d026db46ac09c26ae4d56c844413da7311419d60e546c2b09b48796301` /
+`8f7141fb`; 2 GiB `0cf6b6f26d25c34817c8f4fabf66c5f4a3ddb56f306c7a6d34361d5bef89d987` /
+`add54c7c`. Actual 1 GiB/2 GiB DDR mixing was rejected before output.
+These were regular-file tests; they did not read or program physical NOR.
+The full unpacked Bash workflow stopped before staging because the minimal
+board lacked `cmp`; the tools RPM requires `diffutils`, and the Ubuntu guide
+installs it explicitly. Installed-package preparation remains pending.
 
 Remaining hardware work: first-install execution on Ubuntu/Armbian 5.9 and
 read-only preparation with the installed Fedora RPM; Linux
