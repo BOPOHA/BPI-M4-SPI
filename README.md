@@ -76,12 +76,11 @@ entry/mailbox/configuration, DDR/FSBL preservation and vendor binder, plus
 12 SHA, 8 AES and 3 RSA references. Python/OpenSSL used for builds are not
 runtime dependencies of the separately packaged static Go updater.
 
-[Native firmware build 11408089](https://copr.fedorainfracloud.org/coprs/build/11408089)
+[Native firmware build 11408134](https://copr.fedorainfracloud.org/coprs/build/11408134)
 passed both RAM variants and all required checks. Read-only hardware
 preparation used predecessor firmware build 11408014 and tools build 11408029:
 two complete NOR reads matched and a validated private target was created.
-SD root and RW eMMC mount were preserved. The repository migration builds and
-exact artifact hashes are recorded in the
+SD root and RW eMMC mount were preserved. The current builds and exact artifact hashes are recorded in the
 [tools qualification guide](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/SPI-INSTALL.md#qualification-record).
 Ubuntu/Armbian 5.9 execution, physical erase/program, restoration, cold boots
 and the new banner on UART remain pending.
