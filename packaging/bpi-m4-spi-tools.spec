@@ -7,7 +7,7 @@ Name: bpi-m4-spi-tools
 Version: 1.0
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 1.git%{source_revision}%{?dist}
+Release: 2.git%{source_revision}%{?dist}
 Summary: Private NOR image preparation and explicit BPI-M4 MTD updates
 License: GPL-2.0-or-later AND BSD-3-Clause
 URL: https://github.com/BOPOHA/BPI-M4-SPI
@@ -46,7 +46,8 @@ export CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
 # Standard-library-only build; no downloaded Go dependencies or C libraries.
 go build -buildvcs=false -trimpath -ldflags='-s -w -X main.version=%{version}-%{release}' \
     -o bpi-m4-spi-image ./cmd/bpi-m4-spi-image
-cp "$(go env GOROOT)/LICENSE" Go-LICENSE
+cp %{_licensedir}/golang/LICENSE Go-LICENSE
+cp %{_licensedir}/golang/PATENTS Go-PATENTS
 printf 'repository=BOPOHA/BPI-M4-SPI\nrevision=%%s\ncopr=vorona/bpi-m4\nversion=%%s\n' \
     %{source_revision} %{version}-%{release} >tools-build-info
 
@@ -73,7 +74,7 @@ SPI_IMAGE_TOOL="$tool" make test-tools
 printf 'PASS: static Go binary; vet; 13 image/update regressions; no firmware build required.\n'
 
 %files
-%license licenses/GPL-2.0.txt Go-LICENSE
+%license licenses/GPL-2.0.txt Go-LICENSE Go-PATENTS
 %doc README.md docs/SPI-INSTALL.md docs/PROVENANCE.md
 %{_libexecdir}/bpi-m4-spi-image
 %{_sbindir}/bpi-m4-spi
