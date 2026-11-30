@@ -86,7 +86,8 @@ The vendor loader/captured factory data stays in the user's private stage.
 
 Linux capture/program and regular-file preparation live in the separate
 [BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) repository.
-They delegate MTD operations to the distribution's `mtd-utils`; this firmware
+Tools 2.0 uses Linux's MTD character-device API directly from one static Go
+command; earlier tools delegated device access to `mtd-utils`. This firmware
 repository ships no runtime updater or kernel MTD driver. The header key is
 derived from the pinned BSP's existing mode-97 inputs for format decoding;
 it is not a board OTP key or secure-boot authentication input.

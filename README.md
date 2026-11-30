@@ -4,9 +4,15 @@ SPI boot firmware for the original Banana Pi BPI-M4 (Realtek RTD1395).
 The `bpi-m4-spi` RPM contains both **1 GiB and 2 GiB** RAM variants.
 The separately released updater lives in
 [BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools), with its own
-Go/Bash code, tests, SPEC, Makefile and COPR build. Installing either RPM only
+Go code, tests, SPEC, Makefile and COPR build. Installing either RPM only
 places files on disk; the user performs privileged/physical operations manually.
 See [installation and qualification](docs/SPI-INSTALL.md).
+
+Tools 2.0 delivers one static `bpi-m4-spi` executable with native Linux MTD
+access, original-loader restoration and hash-verified original references.
+It uses the existing firmware file contract; this tools refactor does not
+require a firmware rebuild. Existing 1.x stages remain readable. The new Go
+MTD backend requires its own manual hardware qualification.
 
 `make clean` removes generated `cache/`, `work/`, `out/` and Python bytecode
 caches in `tests/`. Personal configuration and local settings are preserved.
@@ -25,7 +31,11 @@ make test
 [vorona/bpi-m4](https://copr.fedorainfracloud.org/coprs/vorona/bpi-m4/).
 `make build` starts the native `fedora-45-aarch64` firmware build from committed
 Git; push changes before building. The tools repository configures/builds its
-own package. Boot firmware builds run only in COPR.
+own package. Boot firmware builds run only in COPR. The registered source is
+Git `main`, using `make_srpm`; `make build` only submits the remote job. COPR
+creates the SRPM in its source worker, then builds/tests in native
+`fedora-45-aarch64`. Do not run `.copr/Makefile` locally or build/upload a local
+SRPM for this workflow.
 
 [The SPEC](packaging/bpi-m4-spi.spec) defines upstream revisions, source archive
 SHA256s, patches, both RAM configurations, packing, reference comparisons and
