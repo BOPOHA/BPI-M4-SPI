@@ -22,7 +22,12 @@ spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 
 On Armbian or Ubuntu, [download and extract both RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/DOWNLOADS.md).
 That procedure sets `spi_tool` and `spi_work` for use below.
-Use tools 2.0 or later. Extraction keeps executable mode.
+Use tools 2.1 or later with the loader-only firmware package. Extraction keeps executable mode.
+
+The firmware RPM contains our U-Boot loader and compatibility hashes.
+It contains no vendor boot-code, DDR, or FSBL binaries.
+The updater reads and retains these components from the board.
+Do not program `uboot.bin` directly to MTD.
 
 ## Inspect the boot NOR
 
