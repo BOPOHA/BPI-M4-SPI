@@ -31,6 +31,13 @@ PARTUUID. Use a compatible kernel, DTB, and initramfs.
 The [IMAGE repository](https://github.com/BOPOHA/BPI-M4-IMAGE) prepares that SD layout.
 SPI updates do not install a kernel or convert a vendor SD image.
 
+BOPOHA SPI sets the Ethernet MAC address from the SD card identity (CID).
+The MAC address stays the same when you use the same card.
+A different card can give the board a different MAC address and DHCP address.
+The MAC address can differ from the address used with BPI-SINOVOIP SPI.
+Check the router's DHCP list or use UART to find the current address.
+Do not publish your MAC address, card CID, or network details in a support report.
+
 ## Download and program
 
 Run these commands manually in the Fedora board root terminal:
