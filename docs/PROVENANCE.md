@@ -8,7 +8,7 @@ See [LICENSE.md](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/LICENSE.md).
 ## Board and U-Boot sources
 
 The upstream input is U-Boot at `ee1b3477e3af6af1ae9b8f98bc84d2cc6f32a3a6`.
-The vendor input is BPI-SINOVOIP/BPI-M4-bsp at
+The adapted board source comes from BPI-SINOVOIP/BPI-M4-bsp at
 `25f5b88ec4ba34029f964693dc34028b26e6c67c`.
 
 - `src/u-boot/sd.c` adapts the BSP SD controller protocol.
@@ -20,15 +20,21 @@ The vendor input is BPI-SINOVOIP/BPI-M4-bsp at
 - The mailbox patch uses the RTD1395 32-bit secondary-entry protocol.
 - `ram-crc32.S` and `ram-handoff.S` provide GPL-2.0-or-later recovery helpers.
 
-## Packing and binary firmware
+## Loader package and retained board components
 
-`spi-tools.c` implements SHA padding, AES mode-97 packing, and RSA formatting.
-`spi-layout.c` implements the vendor component layout.
-COPR checks the results against native reference tools built from the pinned BSP.
+`src/spi/loader-pack.c` adds RTD1395 padding and a SHA256 digest to our compiled
+U-Boot loader. The development package supplies this native tool and
+`scripts/spi-metadata.py` as build dependencies.
 
-The RPM retains vendor ROM and encrypted FSBL components.
-Their separate redistribution terms are not established by the BSP.
-`LicenseRef-Realtek-Firmware` identifies this part of the RPM.
+`data/spi-compatibility.json` records the supported DDR and FSBL sizes and
+SHA256 hashes from the pinned BSP revision. It records only compatibility
+data and the public header-format key.
+
+Neither the firmware RPM nor the development RPM contains vendor ARM/MIPS
+boot-code, DDR firmware, or encrypted FSBL binaries.
+Their SRPMs contain no BSP archive or vendor binary inputs.
+The updater reads and retains the required early boot components from the
+board. These components are still required for board startup.
 Private chip images and factory data are not release inputs.
 
 ## U-Boot component notices

@@ -1,7 +1,9 @@
 # BPI-M4-SPI
 
 SPI boot firmware for the Banana Pi BPI-M4 (Realtek RTD1395).
-The `bpi-m4-spi` RPM contains firmware for 1 GiB and 2 GiB boards.
+The `bpi-m4-spi` RPM contains our compiled U-Boot loader for 1 GiB and 2 GiB boards.
+It contains no vendor boot-code, DDR, or FSBL binaries.
+The updater retains those early boot components from the board.
 Use [BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) to program it.
 
 ## Boot paths
@@ -69,45 +71,39 @@ Firmware is installed in `/usr/lib/bpi-m4/spi`:
 
 | File | Purpose |
 | --- | --- |
-| `{1,2}GB/boot.bin` | Packed boot region for the selected RAM size. |
-| `{1,2}GB/header-key.bin` | Key for the vendor header format. |
+| `{1,2}GB/uboot.bin` | Our packed U-Boot loader for the selected RAM size. |
+| `{1,2}GB/header-key.bin` | Public key for the header format; no board OTP data. |
 | `{1,2}GB/uboot.config` | U-Boot build configuration. |
-| `{1,2}GB/build-info` | Source revisions and RAM size. |
-| `{1,2}GB/layout.json` | Component offsets, sizes, and hashes. |
+| `{1,2}GB/build-info` | Source revisions, RAM size, and development RPM version. |
+| `{1,2}GB/compatibility.json` | Loader hash and required board DDR and FSBL hashes. |
 | `{1,2}GB/SHA256SUMS` | Checksums for one RAM variant. |
 | `SPICRC.BIN` | RAM CRC helper for manual recovery. |
 | `handoff-template.bin` | RAM handoff template for manual recovery. |
 | `SHA256SUMS` | Checksums relative to the installed or extracted root. |
 
 Use the updater to assemble a complete chip image.
-Do not program a partial `boot.bin` directly to `/dev/mtd0`.
+Do not program the loader component `uboot.bin` directly to `/dev/mtd0`.
 Do not execute it with a U-Boot `go` command.
 Select the physical RAM size. The DDR records differ between variants.
 
 ## Build and maintain
 
-Build firmware in COPR from Git `main`:
+Build `bpi-m4-spi-devel` first. Then build `bpi-m4-spi`, which uses it as a
+build dependency. Build the Go updater from the tools repository.
+See [build instructions](docs/BUILD.md) for the commands and build order.
+All packages use Git source builds in native COPR workers.
+Use tools version 2.1 or later with this firmware format.
 
-```sh
-make configure
-make build
-```
-
-Commit and push changes before the build request.
-COPR uses `packaging/bpi-m4-spi.spec`, method `make_srpm`, and
-chroot `fedora-45-aarch64` in `vorona/bpi-m4`.
-The source worker runs `.copr/Makefile` to create the SRPM.
-Do not run that Makefile on the host or upload a local SRPM.
-
-The SPEC pins U-Boot and BPI-SINOVOIP source revisions and archive hashes.
-It builds both RAM variants with native tools.
-Checks cover ELF entry, CPU mailbox, DDR/FSBL data, image packing, and
-SHA/AES/RSA reference results.
+The firmware SPEC pins the upstream U-Boot revision and archive hash.
+Checks cover both RAM variants, ELF entry, CPU mailbox, SD boot contract,
+loader packing, and compatibility metadata.
 
 | Path | Purpose |
 | --- | --- |
 | `packaging/bpi-m4-spi.spec` | RPM inputs, build, checks, and installed files. |
-| `src/spi` | Board startup, image packing, and recovery helpers. |
+| `packaging/bpi-m4-spi-devel.spec` | Native build tools and compatibility data package. |
+| `data/spi-compatibility.json` | Required board component hashes and public format key. |
+| `src/spi` | Board startup, loader packing, and recovery helpers. |
 | `src/u-boot` | SD and secondary-CPU support. |
 | `patches/u-boot` | U-Boot board registration and mailbox changes. |
 | `tests` | Startup, SD, and CPU handoff checks. |

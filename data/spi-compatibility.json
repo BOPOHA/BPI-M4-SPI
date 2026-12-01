@@ -1,0 +1,18 @@
+{
+  "format": "bpi-m4-spi-loader-v1",
+  "header_key": "68ad2bc68091ec6ada3c517fe5b7bdac",
+  "fsbl": {
+    "bytes": 31240,
+    "sha256": "cd201712e767b8de74fe421b9fedde1fe3f31255115a174012fc7e3050716228"
+  },
+  "variants": {
+    "1": {
+      "bytes": 2952,
+      "sha256": "dbb44b38c5c5ec1db4c80b10dbd9f294389c67e132bd70a18c5df5bed9181d4c"
+    },
+    "2": {
+      "bytes": 2952,
+      "sha256": "3318d415ec07d54c7e27a9f2d578ac83b2d5492e5c5705b8df42508a5b11a8fd"
+    }
+  }
+}

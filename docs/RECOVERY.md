@@ -58,7 +58,7 @@ and its SHA256. See [command arguments](https://github.com/BOPOHA/BPI-M4-SPI-too
 Follow the generated UART instructions one command at a time.
 They specify file sizes, addresses, erase/write bounds, SHA256, and CRC32.
 Require complete readback before power-off.
-Do not substitute a partial firmware `boot.bin` for a complete target.
+Do not substitute a loader component `uboot.bin` for a complete target.
 
 The recovery files can contain a captured vendor writer and RAM handoff.
 If no writer is available, retain a verified writer set before programming.

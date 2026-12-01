@@ -73,7 +73,7 @@ text {font:16px 'DejaVu Sans Mono',ui-monospace,monospace;fill:#d5dfe8}
 <text class="note" x="24" y="195" xml:space="preserve"># Vendor boot uses the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD setup.</text>
 <text class="note" x="24" y="218" xml:space="preserve"># The Linux kernel is on SD. It has a separate version from SPI.</text>
 <text class="note" x="24" y="241" xml:space="preserve"># For another BOPOHA write, use flash with a new directory.</text>
-<text class="note" x="24" y="264" xml:space="preserve"># Do not change RAM variants or program a partial boot.bin directly.</text></g>
+<text class="note" x="24" y="264" xml:space="preserve"># Do not change RAM variants or program a loader component directly.</text></g>
 <g id="frame-5" class="frame" style="animation-delay:50s"><text class="phase" x="1116" y="29" text-anchor="end">6/6 Restore the exact saved original</text><text class="text" x="24" y="80" xml:space="preserve">&quot;$spi_tool&quot; rollback &quot;${spi_work:?}/update/stage&quot; \</text>
 <text class="text" x="24" y="103" xml:space="preserve">  &quot;$spi_work/rollback&quot; &quot;$spi_mtd&quot;</text>
 <text class="text" x="24" y="126" xml:space="preserve">&quot;$spi_tool&quot; apply &quot;$spi_work/rollback/stage&quot; &quot;$spi_mtd&quot;</text>

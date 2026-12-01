@@ -63,7 +63,7 @@ printf '%s  %s\n' "$vendor_sha256" "$spi_work/vendor-uboot.bin" |
 # Vendor boot uses the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD setup.
 # The Linux kernel is on SD. It has a separate version from SPI.
 # For another BOPOHA write, use flash with a new directory.
-# Do not change RAM variants or program a partial boot.bin directly.
+# Do not change RAM variants or program a loader component directly.
 
 # frame: 6/6 Restore the exact saved original
 "$spi_tool" rollback "${spi_work:?}/update/stage" \

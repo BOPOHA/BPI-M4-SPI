@@ -6,12 +6,10 @@ See [licenses/GPL-2.0.txt](licenses/GPL-2.0.txt) and
 The pinned U-Boot sources retain their individual GPL, LGPL, BSD, Zlib,
 eCos and LZMA SDK terms. The firmware RPM includes the relevant upstream
 license texts, exceptions and component copyright notices. Its source RPM
-contains the complete pinned U-Boot/BSP archives, patches and build sources.
-Build-only packing programs use dynamically linked distribution OpenSSL;
-they are not shipped in the firmware RPM.
+contains the complete pinned U-Boot archive, patches and our build sources.
 
-The vendor ARM/MIPS ROM and encrypted FSBL blobs have unresolved separate
-redistribution terms, recorded as LicenseRef-Realtek-Firmware in the SPEC.
-Their presence in a public BSP does not establish permission to redistribute
-them. This repository's GPL license does not license those blobs. See
-[docs/PROVENANCE.md](docs/PROVENANCE.md) for the exact pinned inputs.
+The GPL-2.0-or-later development package contains our native packing tool,
+metadata writer, and compatibility data. Its packing tool uses dynamically
+linked distribution OpenSSL. It contains no vendor firmware binaries.
+The updater retains required early boot components from the board.
+This repository does not distribute or license those board components.
