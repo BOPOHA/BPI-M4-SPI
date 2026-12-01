@@ -10,7 +10,9 @@ Use the native `fedora-45-aarch64` chroot.
 | `bpi-m4-spi-tools` | One static Go updater from the tools repository. |
 
 The firmware SPEC has `BuildRequires: bpi-m4-spi-devel >= 1`.
-The development package contains no vendor boot-code, DDR, or FSBL binaries.
+It compiles upstream U-Boot and checked-in board source.
+The development package builds our packing tool and supplies compatibility data.
+Neither build downloads or packages original BPI-SINOVOIP boot binaries.
 Board users install only the firmware and tools packages.
 Use tools version 2.1 or later with the loader-only firmware format.
 
@@ -47,7 +49,8 @@ It does not contain the BPI-SINOVOIP BSP archive.
 data. It also records the public header-format key.
 It contains no board capture or factory data.
 The updater compares these records with data read from the board.
-It retains the ROM, DDR, FSBL, and factory data when it installs our loader.
+See [how the SPI update works](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md)
+for retained board data and programming behavior.
 Do not remove these checks to support an unknown board variant.
 
 Rebuild the development package when its tools or compatibility data change.

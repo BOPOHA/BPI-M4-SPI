@@ -1,6 +1,6 @@
 # Source provenance and licenses
 
-Source revisions and archive hashes are pinned in
+The upstream U-Boot revision and archive hash are pinned in
 [packaging/bpi-m4-spi.spec](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/packaging/bpi-m4-spi.spec).
 Keep imported copyright and license notices in the source and RPM.
 See [LICENSE.md](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/LICENSE.md).
@@ -10,6 +10,7 @@ See [LICENSE.md](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/LICENSE.md).
 The upstream input is U-Boot at `ee1b3477e3af6af1ae9b8f98bc84d2cc6f32a3a6`.
 The adapted board source comes from BPI-SINOVOIP/BPI-M4-bsp at
 `25f5b88ec4ba34029f964693dc34028b26e6c67c`.
+COPR compiles the checked-in adaptations. It does not download the BSP archive.
 
 - `src/u-boot/sd.c` adapts the BSP SD controller protocol.
 - `src/u-boot/cpus.c` adapts BSP RTD1395 CPU support. Tom Ting and Realtek
@@ -33,9 +34,46 @@ data and the public header-format key.
 Neither the firmware RPM nor the development RPM contains vendor ARM/MIPS
 boot-code, DDR firmware, or encrypted FSBL binaries.
 Their SRPMs contain no BSP archive or vendor binary inputs.
-The updater reads and retains the required early boot components from the
-board. These components are still required for board startup.
 Private chip images and factory data are not release inputs.
+See [how the SPI update works](SPI-UPDATE.md) for target preparation and NOR programming.
+
+## Retained board components
+
+The following paths identify reference files in BPI-SINOVOIP/BPI-M4-bsp at
+`25f5b88ec4ba34029f964693dc34028b26e6c67c`.
+They are not current build inputs or files in our firmware RPM.
+The updater retains the corresponding data read from the chip.
+
+The boot-code and FSBL reference directory is:
+
+```text
+u-boot-rtk/examples/flash_writer_vm/bootimage/rtd1395/0001/
+```
+
+| Component | Reference file | Bytes |
+| --- | --- | ---: |
+| ARM boot code | `bootmon-new.bin` | 91,896 |
+| MIPS boot code | `mips-bootmon-new.bin` | 872 |
+| Encrypted FSBL | `fsbl-loader-spi-00.00-bootcode-addr-0x00100000.bin.enc` | 31,240 |
+
+DDR records come from these text configurations in the same BSP revision:
+
+```text
+u-boot-rtk/examples/flash_writer_vm/image/hw_setting/rtd1395/bananapi/0001/
+```
+
+| RAM | Reference configuration |
+| --- | --- |
+| 1 GiB | `RTD1395_hwsetting_BOOT_1DDR4_8Gb_s2133.config` |
+| 2 GiB | `RTD1395_hwsetting_BOOT_2DDR4_8Gb_s2133.config` |
+
+Each supported packed DDR record is 2,952 bytes.
+The updater checks the packed DDR and FSBL records against our compatibility hashes.
+It keeps the complete chip prefix that contains ARM/MIPS boot code and parameters.
+It does not fetch replacement bytes from these reference paths.
+
+The BPI-SINOVOIP loader URL in [the installation guide](SPI-INSTALL.md#download-and-restore-the-bpi-sinovoip-loader)
+is an optional board-side restoration input. It is not a build source.
 
 ## U-Boot component notices
 

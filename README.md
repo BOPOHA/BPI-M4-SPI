@@ -1,16 +1,21 @@
 # BPI-M4-SPI
 
-SPI boot firmware for the Banana Pi BPI-M4 (Realtek RTD1395).
-The `bpi-m4-spi` RPM contains our compiled U-Boot loader for 1 GiB and 2 GiB boards.
-It contains no vendor boot-code, DDR, or FSBL binaries.
-The updater retains those early boot components from the board.
-Use [BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) to program it.
+U-Boot loader source and RPM recipes for the Banana Pi BPI-M4 (Realtek RTD1395).
+The firmware RPM contains our compiled loader for 1 GiB and 2 GiB boards.
+COPR builds it from upstream U-Boot and checked-in board source.
+No BPI-SINOVOIP boot binaries are build inputs or package contents.
+
+Use [BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) to update the board.
+The updater reads the existing chip, retains its early boot components and factory data,
+and installs our loader. It programs only changed NOR erase blocks.
+Read [how the SPI update works](docs/SPI-UPDATE.md) before the first update.
 
 ## Boot paths
 
 BOPOHA SPI uses one U-Boot. It loads the kernel, DTB, and initramfs from SD.
 Linux runs the initramfs, which mounts the SD root filesystem.
-The vendor two-stage SD setup runs a second U-Boot from SD.
+The BPI-SINOVOIP two-stage SD setup runs a second U-Boot from SD.
+Both paths use the board's retained early boot components before U-Boot.
 
 ```mermaid
 flowchart LR
@@ -19,7 +24,7 @@ flowchart LR
     B --> C[SD root filesystem]
   end
   subgraph VENDOR[BPI-SINOVOIP two-stage SD boot]
-    D[SPI: vendor U-Boot] --> E[SD: second U-Boot]
+    D[SPI: BPI-SINOVOIP U-Boot] --> E[SD: second U-Boot]
     E --> F[Linux 4.9 or Armbian 5.9]
   end
 ```
@@ -40,7 +45,7 @@ The MAC address can differ from the address used with BPI-SINOVOIP SPI.
 Check the router's DHCP list or use UART to find the current address.
 Do not publish your MAC address, card CID, or network details in a support report.
 
-## Download and program
+## Download and update
 
 Run these commands manually in the Fedora board root terminal:
 
@@ -52,18 +57,13 @@ bpi-m4-spi --version
 
 For Armbian or Ubuntu, [extract both COPR RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/DOWNLOADS.md).
 
-- [Program BOPOHA SPI or restore BPI-SINOVOIP SPI](docs/SPI-INSTALL.md).
-- [Install from Armbian with the original vendor SPI](docs/ARMBIAN.md).
+- [Update BOPOHA SPI or restore BPI-SINOVOIP SPI](docs/SPI-INSTALL.md).
+- [Update from Armbian with BPI-SINOVOIP SPI](docs/ARMBIAN.md).
 - [Use UART recovery when Linux has no whole-chip MTD](docs/RECOVERY.md).
 
-The installation guide includes the pinned vendor loader URL and SHA256.
-Use that loader with the matching vendor 4.9 or Armbian 5.9 SD setup.
+The installation guide includes the original BPI-SINOVOIP loader URL and SHA256.
+Use that loader with the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD setup.
 Use a retained full-chip backup to restore the exact original chip contents.
-
-![SPI update and vendor restoration](docs/demo/spi-flash.svg)
-
-[Copyable commands](docs/demo/spi-flash.txt). The animation shows instructions
-and condensed example output. It does not record a hardware test.
 
 ## RPM files
 
@@ -115,7 +115,7 @@ Kernel updates that keep this contract do not need a SPI rebuild.
 
 `make test` runs board checks. Run compilation and release checks
 in COPR. `make clean` removes `cache/`, `work/`, `out/`, and test bytecode.
-Keep private chip captures outside these directories.
+Keep private stages and chip captures outside these directories.
 
 ## License and sources
 

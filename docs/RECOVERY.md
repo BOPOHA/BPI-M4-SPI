@@ -1,12 +1,12 @@
 # UART recovery and file preparation
 
 Use this route when Linux has no usable whole-chip MTD.
-Use the BPI-M4 vendor UART console at 115200 baud, 8 data bits, no parity,
+Use the BPI-M4 BPI-SINOVOIP UART console at 115200 baud, 8 data bits, no parity,
 and 1 stop bit. Run commands manually, one at a time.
 
 ## Capture the original chip
 
-Use the confirmed boot NOR and the actual FAT partition on the vendor SD card.
+Use the confirmed boot NOR and the actual FAT partition on the BPI-SINOVOIP SD card.
 The commands below use SD partition `0:1` and unused 8.3 filenames.
 Confirm those inputs before writing capture files.
 
@@ -26,7 +26,7 @@ fatwrite sd 0:1 0x26000000 SPIB.BIN 0x1000000
 
 Require JEDEC `00ef4018`, matching 16 MiB reads, ACPU bit `0x10` clear,
 and RPC register zero. Reload and compare each saved file before use.
-Vendor FAT writing requires filenames without a leading slash.
+BPI-SINOVOIP FAT writing requires filenames without a leading slash.
 These commands read NOR; they write only the capture files on SD.
 
 ## Prepare on Linux
@@ -60,10 +60,11 @@ They specify file sizes, addresses, erase/write bounds, SHA256, and CRC32.
 Require complete readback before power-off.
 Do not substitute a loader component `uboot.bin` for a complete target.
 
-The recovery files can contain a captured vendor writer and RAM handoff.
+The recovery files can contain a captured BPI-SINOVOIP writer and RAM handoff.
+They are private files prepared from the chip data. See [update preparation](SPI-UPDATE.md#prepare-the-target).
 If no writer is available, retain a verified writer set before programming.
 A failed loader that cannot reach UART needs ROM rescue or an external programmer.
 
 After complete verification, power-cycle with the SD image for the installed SPI.
 Use a compatible extlinux image for BOPOHA SPI.
-Use the matching vendor 4.9 or Armbian 5.9 SD setup for BPI-SINOVOIP SPI.
+Use the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD setup for BPI-SINOVOIP SPI.

@@ -1,12 +1,13 @@
-# Program SPI or restore BPI-SINOVOIP SPI
+# Update SPI or restore BPI-SINOVOIP SPI
 
 Use the BPI-M4 / RTD1395 with a confirmed 1 GiB or 2 GiB RAM size.
 These examples use 2 GiB. Run commands manually in the board root terminal.
 Keep the same shell. No updater command reboots the board.
 
 BOPOHA SPI boots a compatible Linux 7.x SD image.
-BPI-SINOVOIP SPI uses the matching vendor 4.9 or Armbian 5.9 SD setup.
+BPI-SINOVOIP SPI uses the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD setup.
 The kernel is stored on SD. Its version is separate from the SPI version.
+Read [how the SPI update works](SPI-UPDATE.md) for build inputs and retained board data.
 
 ## Prepare the executable
 
@@ -22,12 +23,10 @@ spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 
 On Armbian or Ubuntu, [download and extract both RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/DOWNLOADS.md).
 That procedure sets `spi_tool` and `spi_work` for use below.
-Use tools 2.1 or later with the loader-only firmware package. Extraction keeps executable mode.
+Use tools 2.1 or later. Extraction keeps executable mode.
 
-The firmware RPM contains our U-Boot loader and compatibility hashes.
-It contains no vendor boot-code, DDR, or FSBL binaries.
-The updater reads and retains these components from the board.
-Do not program `uboot.bin` directly to MTD.
+Use the updater with the selected RAM variant.
+Do not program the loader component `uboot.bin` directly to MTD.
 
 ## Inspect the boot NOR
 
@@ -81,8 +80,8 @@ Apply the stage:
 ```
 
 Wait for `Complete 16777216-byte target verified. No reboot performed.`
-Each changed block is erased, blank-checked, programmed, and read back.
-The tool then verifies the complete chip.
+The tool programs only changed erase blocks and verifies the complete chip.
+This still erases and writes NOR. Keep power on until verification finishes.
 
 ```sh
 sha256sum "${spi_work:?}/update/stage/TARGET.BIN"
@@ -113,10 +112,12 @@ sha256sum "$spi_work/update/stage/ORIGINAL.BIN"
 Require complete verification and matching original/inspect hashes.
 This restores the full image saved before that update.
 It can restore BPI-SINOVOIP SPI when that was the saved original.
+If the stage uses `ORIGINAL_REF`, compare the referenced complete image hash instead.
 
-## Download and restore the vendor loader
+## Download and restore the BPI-SINOVOIP loader
 
 Use this route when no full original backup or update stage is available.
+The download is used on the board for restoration. It is not a firmware build input.
 The pinned BSP provides a U-Boot component, not a complete factory chip image.
 The tool packs it with the retained board DDR and FSBL.
 It preserves ROM, parameters, and factory data.
@@ -142,11 +143,8 @@ The component is 551,808 bytes, U-Boot 2015.07, March 2019.
 ```
 
 Require complete 16 MiB verification.
-Use the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD image for a vendor boot test.
+Use the matching BPI-SINOVOIP 4.9 or Armbian 5.9 SD image after BPI-SINOVOIP loader restoration.
 The complete chip hash depends on retained board data.
-
-To test two writes, keep the Linux session running. Restore the vendor loader,
-then program BOPOHA SPI in a new directory. Do not reboot between writes.
 
 ## Reuse a known original without a duplicate backup
 
@@ -155,7 +153,7 @@ Supply a trusted complete 16 MiB image with `--original FILE` and
 The file must match both complete chip reads.
 The stage then stores `ORIGINAL_REF` instead of a new `ORIGINAL.BIN`.
 Keep that file at its recorded absolute path. Apply and rollback verify it again.
-A vendor component hash cannot identify the complete chip.
+A loader component hash cannot identify the complete chip.
 
 ## Errors and first boot
 
