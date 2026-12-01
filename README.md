@@ -55,7 +55,7 @@ dnf install bpi-m4-spi bpi-m4-spi-tools
 bpi-m4-spi --version
 ```
 
-For Armbian or Ubuntu, [extract both COPR RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/DOWNLOADS.md).
+For Armbian or Ubuntu, [extract both COPR RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools#extract-rpms-on-armbian-or-ubuntu).
 
 - [Update BOPOHA SPI or restore BPI-SINOVOIP SPI](docs/SPI-INSTALL.md).
 - [Update from Armbian with BPI-SINOVOIP SPI](docs/ARMBIAN.md).

@@ -21,7 +21,7 @@ spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 "$spi_tool" --version
 ```
 
-On Armbian or Ubuntu, [download and extract both RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/DOWNLOADS.md).
+On Armbian or Ubuntu, [download and extract both RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools#extract-rpms-on-armbian-or-ubuntu).
 That procedure sets `spi_tool` and `spi_work` for use below.
 Use tools 2.1 or later. Extraction keeps executable mode.
 

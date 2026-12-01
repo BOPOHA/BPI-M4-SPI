@@ -31,7 +31,7 @@ These commands read NOR; they write only the capture files on SD.
 
 ## Prepare on Linux
 
-[Extract the tools and firmware RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/DOWNLOADS.md).
+[Extract the tools and firmware RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools#extract-rpms-on-armbian-or-ubuntu).
 Copy the verified captures into `$spi_work` as `SPIA.BIN` and `SPIB.BIN`.
 For confirmed 2 GiB RAM and 4 KiB erase geometry:
 

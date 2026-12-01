@@ -12,7 +12,7 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 13.git%{source_revision}%{?dist}
+Release: 14.git%{source_revision}%{?dist}
 Summary: BOPOHA BPI-M4 SPI boot firmware for both RAM sizes
 License: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND LZMA-SDK-9.22 AND (GPL-2.0-or-later WITH eCos-exception-2.0)
 URL: https://github.com/%{build_repo}
@@ -154,6 +154,9 @@ printf 'PASS: both RAM variants; ELF/mailbox/boot contract; loader and compatibi
 %{_prefix}/lib/bpi-m4/spi
 
 %changelog
+* Tue Dec 01 2026 user <user@localhost> - 2027.01~rc3-14
+- Link to the download instructions in the SPI tools README.
+
 * Tue Dec 01 2026 user <user@localhost> - 2027.01~rc3-13
 - Explain build inputs, retained board data, and selective NOR programming.
 - Remove the SPI demo directory.
