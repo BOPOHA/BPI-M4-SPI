@@ -6,7 +6,7 @@ Name: bpi-m4-spi-devel
 Version: 1
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 2.git%{source_revision}%{?dist}
+Release: 3.git%{source_revision}%{?dist}
 Summary: Build tools and board compatibility data for BPI-M4 SPI
 License: GPL-2.0-or-later
 URL: https://github.com/BOPOHA/BPI-M4-SPI
@@ -44,5 +44,8 @@ SPI_PACK_TOOL="$PWD/loader-pack" PYTHONDONTWRITEBYTECODE=1 \
 %{_datadir}/bpi-m4-spi-devel
 
 %changelog
-* Tue Dec 01 2026 user <user@localhost> - 1-2
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-3
+- Keep the development package documentation and test discovery current.
+
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-2
 - Include current build and update documentation.

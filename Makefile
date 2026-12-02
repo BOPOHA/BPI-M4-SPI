@@ -18,8 +18,8 @@ configure:
 build:
 	"$(COPR_CLI)" build-package --nowait -r fedora-45-aarch64 --name "$(PACKAGE)" "$(PROJECT)"
 test:
-	python3 -m unittest discover -s tests -p 'test_*boot*.py' -v
+	python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 clean:
-	rm -rf -- cache work out
+	rm -rf -- cache work out .pytest_cache
 	find tests -type d -name __pycache__ -prune -exec rm -rf -- {} +

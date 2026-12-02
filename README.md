@@ -92,7 +92,8 @@ Build `bpi-m4-spi-devel` first. Then build `bpi-m4-spi`, which uses it as a
 build dependency. Build the Go updater from the tools repository.
 See [build instructions](docs/BUILD.md) for the commands and build order.
 All packages use Git source builds in native COPR workers.
-Use tools version 2.1 or later with this firmware format.
+Use tools version 2.2 or later with this firmware format.
+Versions 2.1 and earlier must not be used for original-loader restoration.
 
 The firmware SPEC pins the upstream U-Boot revision and archive hash.
 Checks cover both RAM variants, ELF entry, CPU mailbox, SD boot contract,
@@ -109,13 +110,27 @@ loader packing, and compatibility metadata.
 | `tests` | Startup, SD, and CPU handoff checks. |
 
 Keep the [kernel boot contract](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/BOOT-CONTRACT.md)
-consistent with the firmware. Update the SPEC release for package changes.
+consistent with the firmware. The complete image layout is specified in
+[SPI image format](docs/SPI-IMAGE-FORMAT.md).
+Update the SPEC release for package changes.
 Update download URLs and hashes after a completed build.
 Kernel updates that keep this contract do not need a SPI rebuild.
 
 `make test` runs board checks. Run compilation and release checks
-in COPR. `make clean` removes `cache/`, `work/`, `out/`, and test bytecode.
+in COPR. `make clean` removes `cache/`, `work/`, `out/`, `.pytest_cache`,
+and test bytecode.
 Keep private stages and chip captures outside these directories.
+
+## Repositories
+
+| Repository | Product |
+| --- | --- |
+| [COPR](https://github.com/BOPOHA/BPI-M4-COPR) | Kernel, initramfs, board support, and optional Media packages. |
+| [IMAGE](https://github.com/BOPOHA/BPI-M4-IMAGE) | Fedora SD image from published RPMs. |
+| [SPI](https://github.com/BOPOHA/BPI-M4-SPI) | SPI firmware and programming instructions. |
+| [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | Static SPI updater. |
+| [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | USB SPI recovery tool for the host computer. |
+| [binaries](https://github.com/BOPOHA/BPI-M4-binaries) | Vendor recovery inputs and source records. |
 
 ## License and sources
 

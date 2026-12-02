@@ -12,7 +12,7 @@ Name: bpi-m4-spi
 Version: 2027.01~rc3
 Source99: source-revision
 %global source_revision %(cat %{SOURCE99} 2>/dev/null || printf unknown)
-Release: 14.git%{source_revision}%{?dist}
+Release: 15.git%{source_revision}%{?dist}
 Summary: BOPOHA BPI-M4 SPI boot firmware for both RAM sizes
 License: GPL-2.0-only AND GPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND LZMA-SDK-9.22 AND (GPL-2.0-or-later WITH eCos-exception-2.0)
 URL: https://github.com/%{build_repo}
@@ -154,20 +154,24 @@ printf 'PASS: both RAM variants; ELF/mailbox/boot contract; loader and compatibi
 %{_prefix}/lib/bpi-m4/spi
 
 %changelog
-* Tue Dec 01 2026 user <user@localhost> - 2027.01~rc3-14
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2027.01~rc3-15
+- Document the SPI image format and align tools guidance to 2.2.
+- Run the clock and SD handoff tests in make test.
+
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2027.01~rc3-14
 - Link to the download instructions in the SPI tools README.
 
-* Tue Dec 01 2026 user <user@localhost> - 2027.01~rc3-13
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2027.01~rc3-13
 - Explain build inputs, retained board data, and selective NOR programming.
 - Remove the SPI demo directory.
 
-* Tue Dec 01 2026 user <user@localhost> - 2027.01~rc3-12
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2027.01~rc3-12
 - Include verified loader-only package download instructions in the SVG demo.
 
-* Tue Dec 01 2026 user <user@localhost> - 2027.01~rc3-11
+* Tue Dec 01 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2027.01~rc3-11
 - Use the SPI development package to deliver only our loader and compatibility data.
 - Retain early boot components from the board.
 
-* Mon Nov 30 2026 user <user@localhost> - 2027.01~rc3-9
+* Mon Nov 30 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2027.01~rc3-9
 - Include SPI installation, vendor restoration, Armbian, and UART recovery guides.
 - Include instruction transcripts and SVG animations.

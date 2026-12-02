@@ -1,13 +1,18 @@
 """Exercise the actual clock handoff against unknown state and active DMA."""
 from pathlib import Path
-import subprocess,tempfile,unittest
-ROOT=Path(__file__).resolve().parents[1]
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
 class ClockHandoffTests(unittest.TestCase):
     def test_only_audited_idle_handoffs_can_change_clock(self):
-        source=(ROOT/'src/u-boot/sd.c').read_text()
-        registers=source[source.index('#define DMA1'):source.index('struct bpi_sd_plat')]
-        function=source[source.index('static int legacy_init'):source.index('static int wait_transfer')]
-        harness=r'''
+        source = (ROOT / 'src/u-boot/sd.c').read_text()
+        registers = source[source.index('#define DMA1'):source.index('struct bpi_sd_plat')]
+        function = source[source.index('static int legacy_init'):source.index('static int wait_transfer')]
+        harness = r'''
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -18,14 +23,14 @@ class ClockHandoffTests(unittest.TestCase):
 #define __iomem
 typedef uint8_t u8;
 typedef uint32_t u32;
-'''+registers+r'''
+''' + registers + r'''
 static unsigned writes;
 static u32 readl(void *p) { u32 v;memcpy(&v,p,4);return v; }
 static void writel(u32 v,void *p) { writes++;memcpy(p,&v,4); }
 static void writeb(u8 v,void *p) { writes++;*(u8 *)p=v; }
 static void sync_bus(void) { }
 static void udelay(unsigned n) { assert(n<=2000); }
-'''+function+r'''
+''' + function + r'''
 static void init(bool uhs) {
     memset((void *)0x98000000,0,0x50000);
     writel(uhs?0x65e3:0x2003,(void *)0x980001e0);
@@ -70,6 +75,9 @@ int main(void) {
 }
 '''
         with tempfile.TemporaryDirectory() as folder:
-            p=Path(folder);(p/'test.c').write_text(harness)
-            subprocess.run(['cc','-Wall','-Wextra','-Werror',p/'test.c','-o',p/'test'],check=True)
-            subprocess.run([p/'test'],check=True,stdout=subprocess.PIPE)
+            p = Path(folder)
+            (p / 'test.c').write_text(harness)
+            subprocess.run(
+                ['cc', '-Wall', '-Wextra', '-Werror', p / 'test.c', '-o', p / 'test'],
+                check=True)
+            subprocess.run([p / 'test'], check=True, stdout=subprocess.PIPE)

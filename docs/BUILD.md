@@ -14,7 +14,8 @@ It compiles upstream U-Boot and checked-in board source.
 The development package builds our packing tool and supplies compatibility data.
 Neither build downloads or packages original BPI-SINOVOIP boot binaries.
 Board users install only the firmware and tools packages.
-Use tools version 2.1 or later with the loader-only firmware format.
+Use tools version 2.2 or later with the loader-only firmware format.
+Versions 2.1 and earlier must not be used for original-loader restoration.
 
 ## Submit builds
 
