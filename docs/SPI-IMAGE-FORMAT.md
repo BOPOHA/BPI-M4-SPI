@@ -52,9 +52,31 @@ DDR record, FSBL, and factory data. It replaces only the U-Boot record.
 The header must describe the new record sizes. The retained data must match
 the original backup before a write.
 
+## Image built from public files
+
+The USB CLI's `prepare-install` builds a new 2 GiB DDR4 image without a board
+capture. It uses these checked public vendor components:
+
+| Offset or region | Content |
+| --- | --- |
+| `0x000000` to `0x02f000` | Public `bootmon-new.bin`, padded with zero bytes to 188 KiB. |
+| `0x02f000` to `0x030000` | Public `mips-bootmon-new.bin`, padded with zero bytes to 4 KiB. |
+| `0x030000` to `0x030800` | Zero bytes, as in the public vendor packed image. |
+| `0x030800` | New encrypted 96-byte header. |
+| `0x030860` onward | Public signed 2 GiB DDR record, packed BOPOHA U-Boot, then the public SPI FSBL. |
+| End of records to `0x1000000` | Erased bytes (`0xff`), including the factory area. |
+
+The builder extracts the DDR record from the public `bind.bin.hex`. It checks
+all input hashes and sizes. It also checks the RPM loader compatibility
+metadata for 2 GiB RAM. `install` checks the ROM prefix, DDR, FSBL, loader
+digest, and erased tail again. No private factory data are in this image.
+See [vendor files and SHA256 values](https://github.com/BOPOHA/BPI-M4-binaries).
+The generated image passes host checks. Boot still needs a board test.
+
 ## Validation
 
 Use `bpi-m4-spi image check` before a Linux MTD write.
-Use `bpi-m4-usb-recovery image-check` before a USB restore.
+Use `bpi-m4-usb-recovery image-check` for a general USB image check.
+Use `install` without `--write` to check a public-file image before USB access.
 Both commands check the complete-image hash, encrypted header, record bounds,
 and U-Boot digest. A write command is a separate explicit operation.

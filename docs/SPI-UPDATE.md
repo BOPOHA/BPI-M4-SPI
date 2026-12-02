@@ -76,7 +76,13 @@ A hash of one loader component cannot establish that match.
 
 ## Program the prepared image through USB
 
-The host command `bpi-m4-usb-recovery restore` can install BOPOHA SPI,
+For a new image without a board backup, use `prepare-install` and `install`
+from the updated USB CLI. This path uses public vendor files and erases the
+factory area. See [USB SPI installation](USB-SPI-INSTALL.md) for requirements,
+version requirements and current test status. It is separate from the Linux
+updater's preservation procedure below.
+
+For a backup-based image, `bpi-m4-usb-recovery restore` can install BOPOHA SPI,
 update it, or restore a saved complete image. It checks the target and a
 trusted backup from the same board. The retained board data must match.
 It loads DDR settings into RAM and sends the complete 16 MiB image.

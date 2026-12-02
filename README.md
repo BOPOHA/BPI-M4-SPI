@@ -14,20 +14,16 @@ on your computer. It does not program the board's SPI chip.
 | Board state | Tool and procedure |
 | --- | --- |
 | Linux boots and exposes the complete SPI chip through MTD. | Run `bpi-m4-spi` on the board. Follow [SPI installation and updates](docs/SPI-INSTALL.md). |
-| USB rescue is available, and you have a backup from this board. | Run `bpi-m4-usb-recovery` on the computer. Follow [USB SPI installation, updates, and recovery](docs/USB-SPI-INSTALL.md). |
-| BPI-SINOVOIP U-Boot works, but Linux has no whole-chip MTD. | Capture the chip through [UART](docs/RECOVERY.md). Then prepare an image for UART programming or the USB tool. |
+| USB rescue is available on a 2 GiB DDR4 board. | Use [USB SPI installation](docs/USB-SPI-INSTALL.md). The new public-file path needs no board backup. |
+| Neither Linux nor U-Boot starts, and no chip image was saved. | Use the public-file USB path if rescue is available. It erases factory settings. The new image still needs a board boot test. |
+| BPI-SINOVOIP U-Boot works, but Linux has no whole-chip MTD. | Use [UART capture](docs/RECOVERY.md) if you need to preserve factory settings. |
 
-**USB programming does not need an SD card in the board.** The USB tool can
-install BOPOHA SPI, update it, or restore a saved image. It supports only the
-tested 2 GiB DDR4 board with a 16 MiB NOR chip. It needs UART confirmation,
-a complete image, and a full-chip backup from that board.
-USB SPI readback is not available. Save the backup while the board can boot.
-
-The firmware RPM contains `uboot.bin`, not a complete chip image.
-Use `bpi-m4-spi prepare` or `prepare-files` to make a private `TARGET.BIN`
-with the new loader and retained board data. The USB tool programs that image.
-The [USB guide](docs/USB-SPI-INSTALL.md) explains how to get the latest published
-firmware on a laptop and prepare it from a saved backup.
+**USB programming does not need an SD card in the board.** Version 1.1.0 or later uses `prepare` to download and build a complete
+image from checked public vendor files and the latest BOPOHA loader.
+Use `flash` to check and program the prepared stage. The `restore` path uses a saved board image and preserves its
+factory area. The [USB guide](docs/USB-SPI-INSTALL.md) lists all requirements
+before the commands. The profiles are `stock` and `bopoha`. SPI profiles
+select the loader; the SD system supplies the kernel version.
 
 SW2 at 1 exposes USB rescue, and a USB descriptor check passed in that mode.
 SPI programming at SW2 position 1 is not yet confirmed.
@@ -44,7 +40,8 @@ Read [how the SPI update works](docs/SPI-UPDATE.md) before the first installatio
 BOPOHA SPI uses one U-Boot. It loads the kernel, DTB, and initramfs from SD.
 Linux runs the initramfs, which mounts the SD root filesystem.
 The BPI-SINOVOIP two-stage SD setup runs a second U-Boot from SD.
-Both paths use the board's retained early boot components before U-Boot.
+Both paths use vendor early boot components before U-Boot. The Linux updater
+retains them. The public-file USB install supplies checked vendor copies.
 
 ```mermaid
 flowchart LR

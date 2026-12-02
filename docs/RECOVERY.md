@@ -3,8 +3,10 @@
 Use this route when Linux has no usable whole-chip MTD.
 For SPI installation, updates, or recovery through USB from a computer,
 see [USB SPI installation](USB-SPI-INSTALL.md).
-USB writes need no SD card in the board. They need a saved full-chip backup,
-SPI rescue mode, and the supported 2 GiB DDR4 board.
+USB writes need no SD card in the board. The public-file install path needs
+no board backup and erases factory settings. Backup-based restoration needs
+a saved full-chip backup. Both routes need SPI rescue mode and the supported
+2 GiB DDR4 board.
 UART capture below can supply that backup while BPI-SINOVOIP U-Boot still works.
 Use the BPI-M4 BPI-SINOVOIP UART console at 115200 baud, 8 data bits, no parity,
 and 1 stop bit. Run commands manually, one at a time.
@@ -54,7 +56,7 @@ Use the physical RAM size and confirmed erase size.
 Preparation does not open MTD or program NOR.
 Keep the stage and a verified copy on another device.
 You can use its `TARGET.BIN`, `ORIGINAL.BIN`, and saved hashes with the
-[USB tool](USB-SPI-INSTALL.md#select-the-files) if SPI USB rescue is available.
+[USB tool](USB-SPI-REFERENCE.md#check-and-write-a-backup-based-image) if SPI USB rescue is available.
 The USB tool does not need the captured UART writer or RAM handoff files.
 
 `rollback-files STAGE FIRST SECOND ERASE NEW_DIR` prepares a rollback from

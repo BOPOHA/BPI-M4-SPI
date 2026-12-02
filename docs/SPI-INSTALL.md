@@ -3,8 +3,9 @@
 This guide uses `bpi-m4-spi` on the board through Linux MTD.
 For installation, updates, or restoration from a computer without an SD card
 in the board, see [USB SPI installation](USB-SPI-INSTALL.md).
-The USB route needs rescue mode and a saved full-chip backup from this board.
-It supports only the tested 2 GiB DDR4 board.
+The USB route needs rescue mode and the supported 2 GiB DDR4 board.
+Its new public-file install path needs no backup and erases factory settings.
+Use backup-based restoration to preserve saved board data.
 
 Use the BPI-M4 / RTD1395 with a confirmed 1 GiB or 2 GiB RAM size.
 These examples use 2 GiB. Run commands manually in the board root terminal.
@@ -90,7 +91,7 @@ Preparation checks the header, DDR, FSBL, and protected data.
 Copy the private `update/` directory to another device. Verify that copy.
 Keep the recovery files and stable power available.
 The saved `ORIGINAL.BIN` and prepared `TARGET.BIN` are also inputs for the
-[USB tool](USB-SPI-INSTALL.md#select-the-files). Save them before any write.
+[USB tool](USB-SPI-REFERENCE.md#check-and-write-a-backup-based-image). Save them before any write.
 
 Apply the stage:
 
