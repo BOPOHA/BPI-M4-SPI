@@ -54,7 +54,8 @@ See [reference file identities](PROVENANCE.md#retained-board-components).
 ## Prepare the target
 
 `prepare` reads the complete 16 MiB chip twice.
-The reads must match. The tool checks the header, RAM variant, FSBL, and erase geometry.
+The reads must match. The tool checks the header, U-Boot SHA256 padding
+and digest, RAM variant, FSBL, and erase geometry.
 It then builds a complete `TARGET.BIN` with the new loader and retained board data.
 It saves the original image, target image, changed erase span, RAM selection, and checksums in a private stage.
 
@@ -68,7 +69,8 @@ A hash of one loader component cannot establish that match.
 
 ## Apply the update
 
-`apply` checks the stage and reads the chip twice again.
+`apply` checks the stage, including U-Boot code, padding, and digest.
+It reads the chip twice again.
 An installed target causes no writes.
 A chip that differs from the saved original stops the update.
 
@@ -91,7 +93,9 @@ See [copyable update commands](SPI-INSTALL.md#program-bopoha-spi).
 Use `apply` to program the rollback stage.
 
 `restore-original` can use a separately downloaded BPI-SINOVOIP loader.
-It combines that loader with the retained board components.
+Tools version 2.2 or later adds SHA256 padding and the raw-code digest before
+it combines that loader with the retained board components.
+Versions 2.1 and earlier must not be used for this restoration.
 This download is a board-side restoration input, not a COPR build input.
 See [original loader restoration](SPI-INSTALL.md#download-and-restore-the-bpi-sinovoip-loader).
 

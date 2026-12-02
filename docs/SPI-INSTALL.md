@@ -23,7 +23,8 @@ spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 
 On Armbian or Ubuntu, [download and extract both RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools#extract-rpms-on-armbian-or-ubuntu).
 That procedure sets `spi_tool` and `spi_work` for use below.
-Use tools 2.1 or later. Extraction keeps executable mode.
+Use tools 2.2 or later. Extraction keeps executable mode.
+Versions 2.1 and earlier must not be used for original-loader restoration.
 
 Use the updater with the selected RAM variant.
 Do not program the loader component `uboot.bin` directly to MTD.
@@ -119,7 +120,9 @@ If the stage uses `ORIGINAL_REF`, compare the referenced complete image hash ins
 Use this route when no full original backup or update stage is available.
 The download is used on the board for restoration. It is not a firmware build input.
 The pinned BSP provides a U-Boot component, not a complete factory chip image.
-The tool packs it with the retained board DDR and FSBL.
+The tool adds the required SHA256 padding and digest to the raw loader.
+It then packs that record with the retained board DDR and FSBL.
+It checks the complete target before any SPI write.
 It preserves ROM, parameters, and factory data.
 
 ```sh
