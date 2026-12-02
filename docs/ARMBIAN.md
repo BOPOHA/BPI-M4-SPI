@@ -11,7 +11,8 @@ Confirm the physical RAM size. Examples use a 2 GiB board.
 ## Download
 
 Follow [the RPM extraction commands](https://github.com/BOPOHA/BPI-M4-SPI-tools#extract-rpms-on-armbian-or-ubuntu).
-They download existing COPR builds, verify hashes, and extract both RPMs.
+They use `dnf download` to get the latest published firmware and tools from COPR.
+They check RPM signatures, extract both RPMs, and check the extracted file hashes.
 They set `spi_tool`, `spi_root`, and `spi_work`.
 No Go compiler or Fedora installation is required.
 

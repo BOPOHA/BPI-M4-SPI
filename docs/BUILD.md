@@ -64,4 +64,5 @@ contract, loader hashes, and installed package files.
 The tools package checks image preparation, protected data, MTD failures,
 and rollback. Run compilation checks in COPR or GitHub Actions.
 Increment the SPEC release for package changes.
-Update download URLs and hashes after successful builds.
+Check that `dnf download` selects the latest published RPMs after a build.
+Keep fixed revisions and hashes for vendor recovery inputs.

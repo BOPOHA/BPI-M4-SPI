@@ -153,7 +153,8 @@ Keep the [kernel boot contract](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/
 consistent with the firmware. The complete image layout is specified in
 [SPI image format](docs/SPI-IMAGE-FORMAT.md).
 Update the SPEC release for package changes.
-Update download URLs and hashes after a completed build.
+Check that the download instructions select the latest published RPMs.
+Keep fixed revisions and hashes for vendor recovery inputs.
 Kernel updates that keep this contract do not need a SPI rebuild.
 
 `make test` runs board checks. Run compilation and release checks
