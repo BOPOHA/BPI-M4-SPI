@@ -1,4 +1,10 @@
-# Update SPI or restore BPI-SINOVOIP SPI
+# Install or update SPI from Linux
+
+This guide uses `bpi-m4-spi` on the board through Linux MTD.
+For installation, updates, or restoration from a computer without an SD card
+in the board, see [USB SPI installation](USB-SPI-INSTALL.md).
+The USB route needs rescue mode and a saved full-chip backup from this board.
+It supports only the tested 2 GiB DDR4 board.
 
 Use the BPI-M4 / RTD1395 with a confirmed 1 GiB or 2 GiB RAM size.
 These examples use 2 GiB. Run commands manually in the board root terminal.
@@ -20,6 +26,15 @@ spi_tool=bpi-m4-spi
 spi_work="$(mktemp -d /var/tmp/bpi-m4-spi.XXXXXX)"
 "$spi_tool" --version
 ```
+
+For an existing Fedora installation, get the latest published packages first:
+
+```sh
+dnf upgrade --refresh bpi-m4-spi bpi-m4-spi-tools
+```
+
+Package installation and upgrades do not write SPI. Continue with preparation
+and apply below to install the firmware on the chip.
 
 On Armbian or Ubuntu, [download and extract both RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools#extract-rpms-on-armbian-or-ubuntu).
 That procedure sets `spi_tool` and `spi_work` for use below.
@@ -54,7 +69,8 @@ spi_ram=2
 
 Use `spi_ram=1` on a confirmed 1 GiB board.
 Inspection reads the full chip twice and reports SHA256.
-If Linux has no usable whole-chip MTD, use [UART recovery](RECOVERY.md).
+If Linux has no usable whole-chip MTD, use [UART capture](RECOVERY.md).
+With a saved backup and SPI USB rescue, you can use the [USB route](USB-SPI-INSTALL.md).
 
 ## Program BOPOHA SPI
 
@@ -73,6 +89,8 @@ The stage contains `ORIGINAL.BIN`, `TARGET.BIN`, RAM size, span, and checksums.
 Preparation checks the header, DDR, FSBL, and protected data.
 Copy the private `update/` directory to another device. Verify that copy.
 Keep the recovery files and stable power available.
+The saved `ORIGINAL.BIN` and prepared `TARGET.BIN` are also inputs for the
+[USB tool](USB-SPI-INSTALL.md#select-the-files). Save them before any write.
 
 Apply the stage:
 
@@ -163,7 +181,8 @@ A loader component hash cannot identify the complete chip.
 Keep power on during programming and restoration.
 On write/readback failure, the tool attempts to restore the pre-update image.
 Exit 2 means restoration was verified. Exit 3 means restoration failed.
-For exit 3, use the generated [recovery instructions](RECOVERY.md).
+For exit 3, use the saved stage with [USB recovery](USB-SPI-INSTALL.md)
+on the supported 2 GiB DDR4 board, or use the generated [UART instructions](RECOVERY.md).
 Signals are deferred during programming. Power loss can interrupt the write.
 
 After verification, shut down Linux. Select the SD image for the installed SPI.

@@ -5,10 +5,39 @@ The firmware RPM contains our compiled loader for 1 GiB and 2 GiB boards.
 COPR builds it from upstream U-Boot and checked-in board source.
 No BPI-SINOVOIP boot binaries are build inputs or package contents.
 
-Use [BPI-M4-SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) to update the board.
-The updater reads the existing chip, retains its early boot components and factory data,
-and installs our loader. It programs only changed NOR erase blocks.
-Read [how the SPI update works](docs/SPI-UPDATE.md) before the first update.
+## Install or update SPI
+
+Prepare the SD card and program the board's SPI chip as separate operations.
+The [IMAGE repository](https://github.com/BOPOHA/BPI-M4-IMAGE) prepares the SD card
+on your computer. It does not program the board's SPI chip.
+
+| Board state | Tool and procedure |
+| --- | --- |
+| Linux boots and exposes the complete SPI chip through MTD. | Run `bpi-m4-spi` on the board. Follow [SPI installation and updates](docs/SPI-INSTALL.md). |
+| USB rescue is available, and you have a backup from this board. | Run `bpi-m4-usb-recovery` on the computer. Follow [USB SPI installation, updates, and recovery](docs/USB-SPI-INSTALL.md). |
+| BPI-SINOVOIP U-Boot works, but Linux has no whole-chip MTD. | Capture the chip through [UART](docs/RECOVERY.md). Then prepare an image for UART programming or the USB tool. |
+
+**USB programming does not need an SD card in the board.** The USB tool can
+install BOPOHA SPI, update it, or restore a saved image. It supports only the
+tested 2 GiB DDR4 board with a 16 MiB NOR chip. It needs UART confirmation,
+a complete image, and a full-chip backup from that board.
+USB SPI readback is not available. Save the backup while the board can boot.
+
+The firmware RPM contains `uboot.bin`, not a complete chip image.
+Use `bpi-m4-spi prepare` or `prepare-files` to make a private `TARGET.BIN`
+with the new loader and retained board data. The USB tool programs that image.
+The [USB guide](docs/USB-SPI-INSTALL.md) explains how to get the latest published
+firmware on a laptop and prepare it from a saved backup.
+
+SW2 at 1 exposes USB rescue, and a USB descriptor check passed in that mode.
+SPI programming at SW2 position 1 is not yet confirmed.
+The tested SPI write used rescue after a failed boot, with SW2 at 0.
+Removing the SD card alone does not force a working loader into USB rescue.
+Use the Linux MTD route for a working board if USB rescue is unavailable.
+
+After SPI programming completes, power off the board. Insert the prepared
+BOPOHA SD card, keep SW2 at 0, disconnect USB data, and power on with UART attached.
+Read [how the SPI update works](docs/SPI-UPDATE.md) before the first installation.
 
 ## Boot paths
 
@@ -45,7 +74,7 @@ The MAC address can differ from the address used with BPI-SINOVOIP SPI.
 Check the router's DHCP list or use UART to find the current address.
 Do not publish your MAC address, card CID, or network details in a support report.
 
-## Download and update
+## Install board packages
 
 Run these commands manually in the Fedora board root terminal:
 
@@ -55,10 +84,21 @@ dnf install bpi-m4-spi bpi-m4-spi-tools
 bpi-m4-spi --version
 ```
 
+To get the latest published firmware and updater on an existing Fedora board:
+
+```sh
+dnf upgrade --refresh bpi-m4-spi bpi-m4-spi-tools
+```
+
+Package installation and upgrades do not program SPI. Prepare and apply an
+update with the commands in the installation guide.
+For programming from a computer, use the [USB guide](docs/USB-SPI-INSTALL.md).
+
 For Armbian or Ubuntu, [extract both COPR RPMs](https://github.com/BOPOHA/BPI-M4-SPI-tools#extract-rpms-on-armbian-or-ubuntu).
 
 - [Update BOPOHA SPI or restore BPI-SINOVOIP SPI](docs/SPI-INSTALL.md).
 - [Update from Armbian with BPI-SINOVOIP SPI](docs/ARMBIAN.md).
+- [Install, update, or restore SPI through USB without an SD card](docs/USB-SPI-INSTALL.md).
 - [Use UART recovery when Linux has no whole-chip MTD](docs/RECOVERY.md).
 
 The installation guide includes the original BPI-SINOVOIP loader URL and SHA256.
@@ -128,9 +168,14 @@ Keep private stages and chip captures outside these directories.
 | [COPR](https://github.com/BOPOHA/BPI-M4-COPR) | Kernel, initramfs, board support, and optional Media packages. |
 | [IMAGE](https://github.com/BOPOHA/BPI-M4-IMAGE) | Fedora SD image from published RPMs. |
 | [SPI](https://github.com/BOPOHA/BPI-M4-SPI) | SPI firmware and programming instructions. |
-| [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | Static SPI updater. |
-| [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | USB SPI recovery tool for the host computer. |
+| [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | `bpi-m4-spi`: Linux MTD updates and image preparation from files. |
+| [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | `bpi-m4-usb-recovery`: SPI installation, updates, and recovery through USB. |
 | [binaries](https://github.com/BOPOHA/BPI-M4-binaries) | Vendor recovery inputs and source records. |
+
+The USB tool's repository is `BPI-M4-SPI-recovery`. Its RPM is
+`bpi-m4-spi-recovery`. Its command is `bpi-m4-usb-recovery`.
+Use these exact names for links, package installation, and commands.
+The word "recovery" in the name does not limit the tool to failed boards.
 
 ## License and sources
 

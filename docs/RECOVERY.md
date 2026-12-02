@@ -1,6 +1,11 @@
 # UART recovery and file preparation
 
 Use this route when Linux has no usable whole-chip MTD.
+For SPI installation, updates, or recovery through USB from a computer,
+see [USB SPI installation](USB-SPI-INSTALL.md).
+USB writes need no SD card in the board. They need a saved full-chip backup,
+SPI rescue mode, and the supported 2 GiB DDR4 board.
+UART capture below can supply that backup while BPI-SINOVOIP U-Boot still works.
 Use the BPI-M4 BPI-SINOVOIP UART console at 115200 baud, 8 data bits, no parity,
 and 1 stop bit. Run commands manually, one at a time.
 
@@ -48,6 +53,9 @@ cat "$spi_work/uart-update/recovery/RAM-HANDOFF.txt"
 Use the physical RAM size and confirmed erase size.
 Preparation does not open MTD or program NOR.
 Keep the stage and a verified copy on another device.
+You can use its `TARGET.BIN`, `ORIGINAL.BIN`, and saved hashes with the
+[USB tool](USB-SPI-INSTALL.md#select-the-files) if SPI USB rescue is available.
+The USB tool does not need the captured UART writer or RAM handoff files.
 
 `rollback-files STAGE FIRST SECOND ERASE NEW_DIR` prepares a rollback from
 fresh complete captures. `restore-original-files` uses a trusted original file
@@ -63,7 +71,9 @@ Do not substitute a loader component `uboot.bin` for a complete target.
 The recovery files can contain a captured BPI-SINOVOIP writer and RAM handoff.
 They are private files prepared from the chip data. See [update preparation](SPI-UPDATE.md#prepare-the-target).
 If no writer is available, retain a verified writer set before programming.
-A failed loader that cannot reach UART needs ROM rescue or an external programmer.
+A failed loader that cannot reach the U-Boot console needs
+[USB ROM rescue](USB-SPI-INSTALL.md) or an external programmer.
+The USB tool still needs UART output to confirm SPI initialization.
 
 After complete verification, power-cycle with the SD image for the installed SPI.
 Use a compatible extlinux image for BOPOHA SPI.

@@ -48,7 +48,10 @@ Use `spi_ram=1` only on a confirmed 1 GiB board.
 Do not infer RAM size from usable Linux memory.
 The tool checks sysfs, MTD ioctl geometry, and two complete reads.
 
-If no whole-chip MTD is available, use [the UART route](RECOVERY.md).
+If no whole-chip MTD is available, use [the UART capture route](RECOVERY.md).
+With a saved full-chip backup and SPI USB rescue, use
+[USB SPI installation](USB-SPI-INSTALL.md) from the computer.
+That route supports only the tested 2 GiB DDR4 board and needs UART confirmation.
 The executable cannot add a kernel SFC driver.
 
 ## Update and restore

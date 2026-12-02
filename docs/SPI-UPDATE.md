@@ -4,6 +4,9 @@ The firmware build and the board update are separate operations.
 COPR builds our U-Boot loader from source.
 The updater combines that loader with data read from the board's SPI NOR.
 It then programs the changed erase blocks.
+You can also prepare the complete image from saved board data and program it
+with `bpi-m4-usb-recovery` on a computer. That route programs the full chip.
+See [USB installation, updates, and recovery](USB-SPI-INSTALL.md).
 
 ## What COPR builds
 
@@ -12,6 +15,7 @@ It then programs the changed erase blocks.
 | `bpi-m4-spi-devel` | Our packing tool, metadata writer, compatibility hashes, and public header-format key. |
 | `bpi-m4-spi` | Upstream U-Boot and checked-in board source. The RPM contains our loader for each RAM size. |
 | `bpi-m4-spi-tools` | Checked-in Go source. The RPM contains one static updater executable. |
+| `bpi-m4-spi-recovery` | Checked-in Go source from the recovery repository. The host RPM contains `bpi-m4-usb-recovery` and its USB access rule. |
 
 The firmware SPEC uses `bpi-m4-spi-devel` as a build dependency.
 Some board source is adapted from BPI-SINOVOIP source.
@@ -61,11 +65,29 @@ It saves the original image, target image, changed erase span, RAM selection, an
 
 `prepare` performs no erase or write.
 `prepare-files` does the same work from two matching complete captures.
+It can also use a trusted saved full-chip backup as both file inputs.
+That checks one saved snapshot; it does not create two independent chip reads.
+Both preparation routes make images that the USB tool can program.
 
 A trusted complete original image can replace the duplicate backup.
 It must match both chip reads and the supplied SHA256.
 The stage then stores `ORIGINAL_REF` and verifies that file again during apply and rollback.
 A hash of one loader component cannot establish that match.
+
+## Program the prepared image through USB
+
+The host command `bpi-m4-usb-recovery restore` can install BOPOHA SPI,
+update it, or restore a saved complete image. It checks the target and a
+trusted backup from the same board. The retained board data must match.
+It loads DDR settings into RAM and sends the complete 16 MiB image.
+The final transfer can erase and program the full NOR chip.
+It does not perform changed-block programming or USB flash readback.
+
+USB programming needs SPI rescue mode, UART confirmation, and the tested
+2 GiB DDR4 board. It does not need an SD card in the board during the write.
+The USB tool cannot capture a backup. Retain one while the board can boot.
+Use the [USB guide](USB-SPI-INSTALL.md) for host downloads, file preparation,
+rescue limits, programming, and the SD boot test.
 
 ## Apply the update
 
@@ -102,5 +124,6 @@ See [original loader restoration](SPI-INSTALL.md#download-and-restore-the-bpi-si
 If programming or verification fails, the tool attempts to restore the pre-update image.
 Exit 2 means the original image was restored and verified.
 Exit 3 means restoration failed.
-Keep the private stage and recovery files. Use [UART recovery](RECOVERY.md) if restoration fails.
+Keep the private stage and recovery files. Use [USB recovery](USB-SPI-INSTALL.md)
+on the supported board or [UART recovery](RECOVERY.md) if restoration fails.
 The stage contains vendor components and board data. Keep it out of public releases.
