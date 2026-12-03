@@ -112,8 +112,8 @@ in the main guide. Do not use `install` for a backup-based image.
 1. Disconnect board power and USB data. Wait five seconds.
 2. Set **SW2 to 0**. Remove the SD card.
 3. Hold the rescue key that you used successfully for USB rescue.
-   The user called this key BOOT. Board labels include UBOOT KEY and
-   INSTALL KEY. Their functions are not yet mapped in this guide.
+   The user identified the tested BOOT key as UBOOT KEY. Its SPI write
+   failed with final status 8. INSTALL KEY entry is under test.
 4. Connect the board USB device port to the host with a data cable.
    Supply board power. Release the key.
 5. Run `"$usb_tool" list`. Require Realtek `0bda:1195`.
@@ -124,8 +124,11 @@ usb_device='/dev/bus/usb/BBB/DDD'
 ```
 
 `list` reads sysfs. It does not write RAM or flash. UART is optional.
-The user confirmed USB detection with this key entry procedure.
-The SPI write and boot test for key entry are pending.
+The user confirmed USB detection with UBOOT KEY and SW2 at 0.
+The SPI transfer sent all 16 MiB. Chunks 1 through 63 returned status 0.
+The final command returned status 8. A five-minute reply check received
+no further reply. The write result is unverified. No SPI readback or boot
+test confirmed completion. INSTALL KEY entry is under test.
 
 The public boot code selects the host flash type in forced USB mode.
 Automatic rescue after a failed boot can keep the previous boot source.
@@ -137,6 +140,15 @@ SW2 at 1. If the device does not appear, check the cable and power.
 Do not erase a working loader to force rescue.
 
 ## Timeouts and verification
+
+### Final status 8
+
+The UBOOT KEY test returned status 8 after the final chunk.
+The public vendor boot code uses this value for a failed bounds check
+before a storage write. This does not prove which handler ran in the
+board's key rescue session. Do not treat it as success or repeat the write.
+The USB tool cannot confirm the resulting SPI contents.
+
 
 ### First chunk timeout
 

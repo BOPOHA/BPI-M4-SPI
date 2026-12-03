@@ -4,6 +4,12 @@ Use **`bpi-m4-usb-recovery` 1.1.1 or later** on your computer.
 The steps are: install the CLI, prepare the image, and flash SPI.
 The CLI downloads and checks the files. No manual RPM extraction is needed.
 
+**Current board test: the UBOOT KEY write failed.** With SW2 at 0, the key
+exposed USB rescue. The final command returned status 8 after all image
+chunks were sent. No further reply arrived in five minutes. The write result
+is unverified. INSTALL KEY entry is under test. Do not run the write command
+below until a working SPI rescue path is confirmed.
+
 ## Requirements and effect
 
 - A **BPI-M4 with 2 GiB DDR4 RAM and 16 MiB NOR SPI**.
