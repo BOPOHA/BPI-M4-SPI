@@ -31,7 +31,7 @@ selection. See the USB guide for the key entry steps.
 
 After SPI programming completes, power off the board. Insert the prepared
 BOPOHA SD card, keep SW2 at 0, disconnect USB data, and power on. Check Linux login. UART is optional.
-Read [how the SPI update works](docs/SPI-UPDATE.md) before the first installation.
+See [how the SPI update works](docs/SPI-UPDATE.md) for technical details.
 
 The public-file BOPOHA USB write and SPI loader boot check passed on a
 2 GiB DDR4 board. The final USB reply returned status 0. After power-on

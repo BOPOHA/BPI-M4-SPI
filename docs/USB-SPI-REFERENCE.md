@@ -11,7 +11,9 @@ The `prepare`, `build`, and `flash` flow requires version 1.1.2 or later.
 Use the [public-file install path](USB-SPI-INSTALL.md) if the board has 2 GiB
 DDR4, 16 MiB NOR, and working USB rescue. It uses original public boot files
 and the BOPOHA loader. It does not need a capture from the damaged chip.
-The new image erases the factory area. Its boot still needs a board test.
+The new image erases the factory area. The BOPOHA image passed a USB write
+and SPI loader boot test on the 2 GiB board. Check boot on your board after
+programming.
 
 The CLI cannot read SPI through USB. If you need the exact factory settings
 from your board, you must have a saved backup or use a separate chip-read
