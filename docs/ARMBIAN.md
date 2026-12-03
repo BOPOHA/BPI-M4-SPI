@@ -52,7 +52,8 @@ The tool checks sysfs, MTD ioctl geometry, and two complete reads.
 If no whole-chip MTD is available, use [the UART capture route](RECOVERY.md).
 With a saved full-chip backup and SPI USB rescue, use
 [USB SPI installation](USB-SPI-INSTALL.md) from the computer.
-That route supports only the tested 2 GiB DDR4 board and needs UART confirmation.
+That route supports only 2 GiB DDR4 boards. Use key rescue with SW2 at 0.
+UART is optional with USB CLI 1.1.1.
 The executable cannot add a kernel SFC driver.
 
 ## Update and restore

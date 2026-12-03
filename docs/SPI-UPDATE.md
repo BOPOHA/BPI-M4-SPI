@@ -89,8 +89,8 @@ It loads DDR settings into RAM and sends the complete 16 MiB image.
 The final transfer can erase and program the full NOR chip.
 It does not perform changed-block programming or USB flash readback.
 
-USB programming needs SPI rescue mode, UART confirmation, and the tested
-2 GiB DDR4 board. It does not need an SD card in the board during the write.
+USB programming needs key rescue with SW2 at 0 and a 2 GiB DDR4 board.
+UART is optional with USB CLI 1.1.1. It does not need an SD card in the board during the write.
 The USB tool cannot capture a backup. Retain one while the board can boot.
 Use the [USB guide](USB-SPI-INSTALL.md) for host downloads, file preparation,
 rescue limits, programming, and the SD boot test.

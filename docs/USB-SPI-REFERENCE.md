@@ -4,7 +4,7 @@ Use [Flash BOPOHA SPI through USB](USB-SPI-INSTALL.md) for normal programming.
 This file contains image preparation, recovery, and verification details.
 Use the variables from the flash guide in the same host shell.
 For the low-level commands below, set `usb_tool=bpi-m4-usb-recovery`.
-The `prepare`, `build`, and `flash` flow requires version 1.1.0 or later.
+The `prepare`, `build`, and `flash` flow requires version 1.1.1 or later.
 
 ## A bricked board without a saved image
 
@@ -104,45 +104,52 @@ set `image_file="$backup_file"` and `image_sha256="$backup_sha256"` instead.
 Require `Plan only. No USB or board operation.` This checks both images,
 their headers, the U-Boot records, and retained board data. To write, connect
 USB rescue, select `usb_device`, and repeat that command with
-`--write --device "$usb_device"`. Follow the UART confirmation and boot test
+`--write --key-rescue --device "$usb_device"`. Follow the key entry steps and boot test
 in the main guide. Do not use `install` for a backup-based image.
 
 ## Connect in SPI USB rescue mode
 
 1. Disconnect board power and USB data. Wait five seconds.
 2. Set **SW2 to 0**. Remove the SD card.
-3. Connect UART. Open a separate terminal at 115200 baud, 8N1.
-   Use a 3.3 V TTL adapter. Leave its power pin disconnected.
-4. Connect the board's USB device connection to the host with a data cable.
-   Connect board power. Run `"$usb_tool" list` on the host.
-5. Set `usb_device` to the current `/dev/bus/usb/BBB/DDD` path from that output.
-
-Replace this placeholder with the path from your own `list` output:
+3. Hold the rescue key that you used successfully for USB rescue.
+   The user called this key BOOT. Board labels include UBOOT KEY and
+   INSTALL KEY. Their functions are not yet mapped in this guide.
+4. Connect the board USB device port to the host with a data cable.
+   Supply board power. Release the key.
+5. Run `"$usb_tool" list`. Require Realtek `0bda:1195`.
+6. Set `usb_device` to the current path from that output:
 
 ```sh
 usb_device='/dev/bus/usb/BBB/DDD'
 ```
 
-`list` reads sysfs. It does not write RAM or flash.
-The tested board entered USB rescue automatically after a failed SPI boot,
-with SW2 at 0 and without the BOOT key held.
-SW2 at 1 also exposes USB rescue. On 2026-12-02, the installed
-`bpi-m4-usb-recovery 1.0-1.git0d2a95d09c5f.fc45` passed `list` and `probe`
-in that mode. The probe read USB descriptors and found bulk IN `0x81`
-and OUT `0x02`, each with 512-byte packets. It sent no Realtek command
-and wrote no RAM or flash. SPI programming at SW2 position 1 remains untested.
-The USB interface alone does not prove that the ROM will select SPI.
+`list` reads sysfs. It does not write RAM or flash. UART is optional.
+The user confirmed USB detection with this key entry procedure.
+The SPI write and boot test for key entry are pending.
 
-Removing an SD card alone does not force a working loader into USB rescue.
-If `0bda:1195` does not appear, stop. Check the cable, power, and rescue state.
-Use [Linux MTD](SPI-INSTALL.md) for a working board if rescue is unavailable.
-Do not erase a working loader to force rescue. Keep SW2 at 0 for this
-confirmed SPI write procedure. Do not use SW2 position 1 as a verified SPI write route.
+The public boot code selects the host flash type in forced USB mode.
+Automatic rescue after a failed boot can keep the previous boot source.
+A previous attempt selected eMMC and stopped at the first chunk.
+USB detection alone does not prove SPI selection. The CLI cannot query
+this selection. `--key-rescue` confirms the physical entry procedure;
+it is not a USB mode check. Do not use it after automatic rescue or with
+SW2 at 1. If the device does not appear, check the cable and power.
+Do not erase a working loader to force rescue.
 
 ## Timeouts and verification
 
+### First chunk timeout
+
+If the CLI stops at chunk 1, the final erase and program command was not sent.
+If UART is attached and shows `start emmc init`, the ROM selected eMMC.
+Do not repeat `flash` or run `probe` in that session.
+Power off and disconnect USB. Use the key entry procedure with SW2 at 0
+before another attempt. Do not erase a working loader to force rescue.
+
+### Final chunk timeout
+
 The final USB reply can take up to 15 minutes. The ROM can continue programming
-when a host command times out. While UART shows progress, keep power connected.
+when a host command times out. Keep power connected after a final timeout.
 Do not reset, reconnect USB, or repeat the write.
 Read a pending reply with:
 

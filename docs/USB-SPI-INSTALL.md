@@ -1,6 +1,6 @@
 # Install or update SPI through USB
 
-Use **`bpi-m4-usb-recovery` 1.1.0 or later** on your computer.
+Use **`bpi-m4-usb-recovery` 1.1.1 or later** on your computer.
 The steps are: install the CLI, prepare the image, and flash SPI.
 The CLI downloads and checks the files. No manual RPM extraction is needed.
 
@@ -14,13 +14,11 @@ The CLI downloads and checks the files. No manual RPM extraction is needed.
 - Internet access for `prepare`. The command gets the latest BOPOHA SPI
   firmware through `dnf download`. Public vendor files use fixed source
   revisions and exact size and SHA256 checks.
-- A USB data cable, stable board power, and a **3.3 V TTL UART adapter** at
-  115200 baud, 8N1. Leave its power pin disconnected. UART is required to
-  confirm SPI selection before the final programming command.
-- USB rescue detected as Realtek `0bda:1195`. The recorded SPI restore used
-  **SW2 at 0** after a failed SPI boot. SW2 at 1 passed USB detection and
-  descriptor checks; SPI programming at 1 is untested. See
-  [rescue details](USB-SPI-REFERENCE.md#connect-in-spi-usb-rescue-mode).
+- A USB data cable and stable board power. UART is optional.
+- **SW2 at 0** and USB rescue entered with the rescue key held during
+  power-on. Release the key after USB connection. Require Realtek `0bda:1195`.
+  See [key entry steps](USB-SPI-REFERENCE.md#connect-in-spi-usb-rescue-mode).
+  Automatic rescue after a failed boot is not sufficient for this procedure.
 - A compatible SD card for the boot test after the SPI write. No SD card
   is needed in the board during programming.
 
@@ -52,7 +50,7 @@ Check the version:
 bpi-m4-usb-recovery --version
 ```
 
-Require **1.1.0 or later**. The 1.0 RPM does not contain this command flow.
+Require **1.1.1 or later**. Version 1.1.0 requires UART input. Version 1.1.1 removes that input.
 Do not run the remaining commands with an older version.
 An SSH-only session needs USB access granted by the host administrator.
 
@@ -110,7 +108,7 @@ bpi-m4-usb-recovery flash --stage "$usb_stage"
 ```
 
 Require `Plan only. No USB or board operation.`
-Then connect USB rescue, remove the SD card, and open UART in another terminal.
+Then use the key entry steps, with SW2 at 0 and no SD card. UART is optional.
 Get the current device path:
 
 ```sh
@@ -123,21 +121,20 @@ Run the write command as your regular user:
 
 ```sh
 bpi-m4-usb-recovery flash --stage "$usb_stage" \
-  --write --device "$usb_device"
+  --write --key-rescue --device "$usb_device"
 ```
 
 The command reads USB descriptors, sets up RAM, and sends the full image.
 The final chunk can erase and program all 16 MiB of SPI.
-After the first chunk, UART must show `start spi init.` and successful
-initialization of the 16 MiB NOR chip. Enter exactly `start spi init.`
-in the CLI terminal to continue. If UART shows `start emmc init.`, stop.
-This confirmation is required at either SW2 position. SPI writes at SW2
-position 1 remain untested.
+`--key-rescue` confirms that you used the key entry steps with SW2 at 0.
+The CLI cannot check the active boot mode through USB. USB detection alone
+is not sufficient. Do not use this option after automatic rescue from a
+failed boot. There is no UART prompt.
 
-Keep power and USB connected until `W_S done.` and the final USB reply arrive.
+Keep power and USB connected until the final USB reply arrives.
 For a timeout, follow [timeout instructions](USB-SPI-REFERENCE.md#timeouts-and-verification).
 Then power off, insert the matching SD card, set SW2 to 0, disconnect USB data,
-and power on. Check the UART boot log and Linux login prompt.
+and power on. Check Linux login through a display, network connection, or optional UART.
 Keep the stage and `SHA256SUMS` for later recovery.
 
 For a later BOPOHA update, repeat `prepare` in a new directory and flash its

@@ -18,21 +18,19 @@ on your computer. It does not program the board's SPI chip.
 | Neither Linux nor U-Boot starts, and no chip image was saved. | Use the public-file USB path if rescue is available. It erases factory settings. The new image still needs a board boot test. |
 | BPI-SINOVOIP U-Boot works, but Linux has no whole-chip MTD. | Use [UART capture](docs/RECOVERY.md) if you need to preserve factory settings. |
 
-**USB programming does not need an SD card in the board.** Version 1.1.0 or later uses `prepare` to download and build a complete
+**USB programming does not need an SD card in the board.** Version 1.1.1 or later uses `prepare` to download and build a complete
 image from checked public vendor files and the latest BOPOHA loader.
 Use `flash` to check and program the prepared stage. The `restore` path uses a saved board image and preserves its
 factory area. The [USB guide](docs/USB-SPI-INSTALL.md) lists all requirements
 before the commands. The profiles are `stock` and `bopoha`. SPI profiles
 select the loader; the SD system supplies the kernel version.
 
-SW2 at 1 exposes USB rescue, and a USB descriptor check passed in that mode.
-SPI programming at SW2 position 1 is not yet confirmed.
-The tested SPI write used rescue after a failed boot, with SW2 at 0.
-Removing the SD card alone does not force a working loader into USB rescue.
-Use the Linux MTD route for a working board if USB rescue is unavailable.
+Use SW2 at 0 and hold the rescue key during power-on for USB programming.
+UART is optional with CLI 1.1.1. USB detection alone does not prove SPI
+selection. See the USB guide for the key entry steps.
 
 After SPI programming completes, power off the board. Insert the prepared
-BOPOHA SD card, keep SW2 at 0, disconnect USB data, and power on with UART attached.
+BOPOHA SD card, keep SW2 at 0, disconnect USB data, and power on. Check Linux login. UART is optional.
 Read [how the SPI update works](docs/SPI-UPDATE.md) before the first installation.
 
 ## Boot paths
