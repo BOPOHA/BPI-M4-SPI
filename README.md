@@ -18,20 +18,34 @@ on your computer. It does not program the board's SPI chip.
 | Neither Linux nor U-Boot starts, and no chip image was saved. | Use the public-file USB path if rescue is available. It erases factory settings. The new image still needs a board boot test. |
 | BPI-SINOVOIP U-Boot works, but Linux has no whole-chip MTD. | Use [UART capture](docs/RECOVERY.md) if you need to preserve factory settings. |
 
-**USB programming does not need an SD card in the board.** Version 1.1.1 or later uses `prepare` to download and build a complete
+**USB programming does not need an SD card in the board.** Version 1.1.2 or later uses `prepare` to download and build a complete
 image from checked public vendor files and the latest BOPOHA loader.
 Use `flash` to check and program the prepared stage. The `restore` path uses a saved board image and preserves its
 factory area. The [USB guide](docs/USB-SPI-INSTALL.md) lists all requirements
 before the commands. The profiles are `stock` and `bopoha`. SPI profiles
 select the loader; the SD system supplies the kernel version.
 
-Use SW2 at 0 and hold the rescue key during power-on for USB programming.
-UART is optional with CLI 1.1.1. USB detection alone does not prove SPI
+Use SW2 at 1 and hold UBOOT KEY during power-on for USB programming.
+UART is optional with CLI 1.1.2. USB detection alone does not prove SPI
 selection. See the USB guide for the key entry steps.
 
 After SPI programming completes, power off the board. Insert the prepared
 BOPOHA SD card, keep SW2 at 0, disconnect USB data, and power on. Check Linux login. UART is optional.
 Read [how the SPI update works](docs/SPI-UPDATE.md) before the first installation.
+
+The public-file BOPOHA USB write and SPI loader boot check passed on a
+2 GiB DDR4 board. The final USB reply returned status 0. After power-on
+with SW2 at 0 and no SD card, U-Boot reported revision `d1ff8e73fd12`.
+The stock profile board boot is untested.
+
+The ROM initializes the NOR chip, erases all 16 MiB, and writes the image.
+This optional UART view shows the operation inside the board:
+
+![SPI initialization, chip erase, and image programming](docs/images/usb-spi-programming.png)
+
+UART is not required. The CLI waits for the final USB reply and prints
+`The ROM returned status 0 for the complete SPI transfer.` when it succeeds.
+USB completion does not replace a boot test or flash readback.
 
 ## Boot paths
 

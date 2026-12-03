@@ -75,7 +75,7 @@ They are private files prepared from the chip data. See [update preparation](SPI
 If no writer is available, retain a verified writer set before programming.
 A failed loader that cannot reach the U-Boot console needs
 [USB ROM rescue](USB-SPI-INSTALL.md) or an external programmer.
-USB CLI 1.1.1 uses key rescue with SW2 at 0. UART is optional.
+USB CLI 1.1.2 uses key rescue with SW2 at 1 and UBOOT KEY. UART is optional.
 
 After complete verification, power-cycle with the SD image for the installed SPI.
 Use a compatible extlinux image for BOPOHA SPI.

@@ -4,7 +4,7 @@ Use [Flash BOPOHA SPI through USB](USB-SPI-INSTALL.md) for normal programming.
 This file contains image preparation, recovery, and verification details.
 Use the variables from the flash guide in the same host shell.
 For the low-level commands below, set `usb_tool=bpi-m4-usb-recovery`.
-The `prepare`, `build`, and `flash` flow requires version 1.1.1 or later.
+The `prepare`, `build`, and `flash` flow requires version 1.1.2 or later.
 
 ## A bricked board without a saved image
 
@@ -110,10 +110,9 @@ in the main guide. Do not use `install` for a backup-based image.
 ## Connect in SPI USB rescue mode
 
 1. Disconnect board power and USB data. Wait five seconds.
-2. Set **SW2 to 0**. Remove the SD card.
-3. Hold the rescue key that you used successfully for USB rescue.
-   The user identified the tested BOOT key as UBOOT KEY. Its SPI write
-   failed with final status 8. INSTALL KEY entry is under test.
+2. Set **SW2 to 1**. Remove the SD card.
+3. Hold **UBOOT KEY** during power-on. Keep SW2 at 1 until the SPI
+   programming command completes. INSTALL KEY did not enter USB rescue.
 4. Connect the board USB device port to the host with a data cable.
    Supply board power. Release the key.
 5. Run `"$usb_tool" list`. Require Realtek `0bda:1195`.
@@ -124,11 +123,12 @@ usb_device='/dev/bus/usb/BBB/DDD'
 ```
 
 `list` reads sysfs. It does not write RAM or flash. UART is optional.
-The user confirmed USB detection with UBOOT KEY and SW2 at 0.
-The SPI transfer sent all 16 MiB. Chunks 1 through 63 returned status 0.
-The final command returned status 8. A five-minute reply check received
-no further reply. The write result is unverified. No SPI readback or boot
-test confirmed completion. INSTALL KEY entry is under test.
+The forced USB test used SW2 at 1 and UBOOT KEY held during power-on.
+The public-file BOPOHA image programmed the 16 MiB Winbond NOR chip.
+All 64 chunks returned USB status 0. The CLI exited successfully without
+UART input. After power-on with SW2 at 0 and no SD card, U-Boot reported
+revision `d1ff8e73fd12` and 2 GiB RAM. The SPI loader boot check passed.
+Linux SD boot was not part of this test. USB readback is unavailable.
 
 The public boot code selects the host flash type in forced USB mode.
 Automatic rescue after a failed boot can keep the previous boot source.
@@ -136,14 +136,34 @@ A previous attempt selected eMMC and stopped at the first chunk.
 USB detection alone does not prove SPI selection. The CLI cannot query
 this selection. `--key-rescue` confirms the physical entry procedure;
 it is not a USB mode check. Do not use it after automatic rescue or with
-SW2 at 1. If the device does not appear, check the cable and power.
+SW2 at 0 and UBOOT KEY held. If the device does not appear, check the cable and power.
 Do not erase a working loader to force rescue.
+
+### Boot mode selection
+
+The public vendor `bootmon-new.bin` selects the boot mode from GPIO 16 and
+GPIO 17 in function offset `0x991c`. The tested switch and key states map
+as follows. Forced USB completed the SPI write with final USB status 0.
+
+| SW2 | UBOOT KEY at power-on | Boot mode |
+| --- | --- | --- |
+| 0 | Released | SPI |
+| 0 | Held | NAND |
+| 1 | Released | eMMC |
+| 1 | Held | Forced USB |
+
+In forced USB mode, handler offset `0xd770` accepts the host flash-type
+field. Value 1 selects NOR SPI. The CLI uses that value in DDR and SPI
+frames. Other rescue modes can retain their boot source.
 
 ## Timeouts and verification
 
 ### Final status 8
 
-The UBOOT KEY test returned status 8 after the final chunk.
+The test with SW2 at 0 and UBOOT KEY held returned status 8 after the
+final chunk. INSTALL KEY then booted the existing loader, which still
+reported revision `93a920c2ec8f`. The new loader was not installed in
+that attempt.
 The public vendor boot code uses this value for a failed bounds check
 before a storage write. This does not prove which handler ran in the
 board's key rescue session. Do not treat it as success or repeat the write.
@@ -155,7 +175,7 @@ The USB tool cannot confirm the resulting SPI contents.
 If the CLI stops at chunk 1, the final erase and program command was not sent.
 If UART is attached and shows `start emmc init`, the ROM selected eMMC.
 Do not repeat `flash` or run `probe` in that session.
-Power off and disconnect USB. Use the key entry procedure with SW2 at 0
+Power off and disconnect USB. Use the key entry procedure with SW2 at 1 and UBOOT KEY
 before another attempt. Do not erase a working loader to force rescue.
 
 ### Final chunk timeout

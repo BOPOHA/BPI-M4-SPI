@@ -1,14 +1,8 @@
 # Install or update SPI through USB
 
-Use **`bpi-m4-usb-recovery` 1.1.1 or later** on your computer.
+Use **`bpi-m4-usb-recovery` 1.1.2 or later** on your computer.
 The steps are: install the CLI, prepare the image, and flash SPI.
 The CLI downloads and checks the files. No manual RPM extraction is needed.
-
-**Current board test: the UBOOT KEY write failed.** With SW2 at 0, the key
-exposed USB rescue. The final command returned status 8 after all image
-chunks were sent. No further reply arrived in five minutes. The write result
-is unverified. INSTALL KEY entry is under test. Do not run the write command
-below until a working SPI rescue path is confirmed.
 
 ## Requirements and effect
 
@@ -21,7 +15,7 @@ below until a working SPI rescue path is confirmed.
   firmware through `dnf download`. Public vendor files use fixed source
   revisions and exact size and SHA256 checks.
 - A USB data cable and stable board power. UART is optional.
-- **SW2 at 0** and USB rescue entered with the rescue key held during
+- **SW2 at 1** and USB rescue entered with **UBOOT KEY** held during
   power-on. Release the key after USB connection. Require Realtek `0bda:1195`.
   See [key entry steps](USB-SPI-REFERENCE.md#connect-in-spi-usb-rescue-mode).
   Automatic rescue after a failed boot is not sufficient for this procedure.
@@ -34,9 +28,12 @@ They use checked public vendor boot components. They do not restore the
 exact original contents from your board. Use [backup restoration](USB-SPI-REFERENCE.md#restore-a-saved-image)
 if you must preserve those contents.
 
-**The public-file images pass host checks. Their boot still needs a board
-test.** The recorded USB restore and SD boot test used a saved board image.
-It did not test these new images. USB SPI readback is unavailable.
+**The public-file BOPOHA USB write passed on the 2 GiB DDR4 board.**
+The ROM initialized the 16 MiB Winbond NOR chip and returned final USB
+status 0. The CLI exited successfully without UART input. After power-on
+with SW2 at 0 and no SD card, U-Boot reported revision `d1ff8e73fd12`
+and 2 GiB RAM. The SPI loader boot check passed. Linux SD boot was not
+part of this test. The stock profile board boot is untested. USB readback is unavailable.
 
 ## Install or update the CLI
 
@@ -56,7 +53,7 @@ Check the version:
 bpi-m4-usb-recovery --version
 ```
 
-Require **1.1.1 or later**. Version 1.1.0 requires UART input. Version 1.1.1 removes that input.
+Require **1.1.2 or later** for this entry procedure.
 Do not run the remaining commands with an older version.
 An SSH-only session needs USB access granted by the host administrator.
 
@@ -78,6 +75,62 @@ It does not access USB or the board. Use a new work directory for each update.
 
 The default profile is `bopoha`. It uses BOPOHA U-Boot for the
 [BOPOHA SD boot path](https://github.com/BOPOHA/BPI-M4-IMAGE).
+
+## Flash SPI
+
+The write command checks the stage again before board access.
+First enter USB rescue:
+
+1. Disconnect board power and USB. Remove the SD card.
+2. Set **SW2 to 1**.
+3. Hold **UBOOT KEY**. Connect the board USB device port to the computer.
+   Supply board power.
+4. Release the key. Keep SW2 at 1 until programming completes.
+
+UART is optional. Get the current device path:
+
+```sh
+bpi-m4-usb-recovery list
+usb_device='/dev/bus/usb/BBB/DDD'
+```
+
+Replace the placeholder with the path from `list`. It changes after reconnect.
+Run the write command as your regular user:
+
+```sh
+bpi-m4-usb-recovery flash --stage "$usb_stage" \
+  --write --key-rescue --device "$usb_device"
+```
+
+The command reads USB descriptors, sets up RAM, and sends the full image.
+The final chunk can erase and program all 16 MiB of SPI.
+`--key-rescue` confirms that you held UBOOT KEY during power-on with SW2 at 1.
+The CLI cannot check the active boot mode through USB. USB detection alone
+is not sufficient. Do not use this option after automatic rescue from a
+failed boot. There is no UART prompt.
+
+Keep power and USB connected. Wait for
+`The ROM returned status 0 for the complete SPI transfer.` and successful
+command exit. The CLI gets this result through USB. UART is not required.
+For a timeout, follow [timeout instructions](USB-SPI-REFERENCE.md#timeouts-and-verification).
+Then power off, insert the matching SD card, set SW2 to 0, disconnect USB data,
+and power on. Check Linux login through a display, network connection, or optional UART.
+Keep the stage and `SHA256SUMS` for later recovery.
+
+For a later BOPOHA update, repeat `prepare` in a new directory and flash its
+`bopoha` stage. Use [backup-based preparation](USB-SPI-REFERENCE.md#prepare-a-target-from-a-saved-backup)
+and `restore` when factory settings must be preserved.
+
+## Optional local check
+
+To check a prepared stage without board access:
+
+```sh
+bpi-m4-usb-recovery flash --stage "$usb_stage"
+```
+
+Require `Plan only. No USB or board operation.` The write command performs
+these checks again, so this separate check is optional.
 
 ## Build the stock SPI profile
 
@@ -104,45 +157,3 @@ usb_stage="$usb_work/stock"
 The stock-only path does not download the BOPOHA RPM. `build` uses local
 files only. Each profile stage must be new. To select the BOPOHA stage again,
 set `usb_stage="$usb_work/bopoha"` in a work directory prepared for BOPOHA.
-
-## Check and flash
-
-First check the stage. This command performs no board operation:
-
-```sh
-bpi-m4-usb-recovery flash --stage "$usb_stage"
-```
-
-Require `Plan only. No USB or board operation.`
-Then use the key entry steps, with SW2 at 0 and no SD card. UART is optional.
-Get the current device path:
-
-```sh
-bpi-m4-usb-recovery list
-usb_device='/dev/bus/usb/BBB/DDD'
-```
-
-Replace the placeholder with the path from `list`. It changes after reconnect.
-Run the write command as your regular user:
-
-```sh
-bpi-m4-usb-recovery flash --stage "$usb_stage" \
-  --write --key-rescue --device "$usb_device"
-```
-
-The command reads USB descriptors, sets up RAM, and sends the full image.
-The final chunk can erase and program all 16 MiB of SPI.
-`--key-rescue` confirms that you used the key entry steps with SW2 at 0.
-The CLI cannot check the active boot mode through USB. USB detection alone
-is not sufficient. Do not use this option after automatic rescue from a
-failed boot. There is no UART prompt.
-
-Keep power and USB connected until the final USB reply arrives.
-For a timeout, follow [timeout instructions](USB-SPI-REFERENCE.md#timeouts-and-verification).
-Then power off, insert the matching SD card, set SW2 to 0, disconnect USB data,
-and power on. Check Linux login through a display, network connection, or optional UART.
-Keep the stage and `SHA256SUMS` for later recovery.
-
-For a later BOPOHA update, repeat `prepare` in a new directory and flash its
-`bopoha` stage. Use [backup-based preparation](USB-SPI-REFERENCE.md#prepare-a-target-from-a-saved-backup)
-and `restore` when factory settings must be preserved.
